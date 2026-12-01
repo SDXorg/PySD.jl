@@ -1,7 +1,7 @@
 # PySD.jl
 
 [![CI](https://github.com/SDXorg/PySD.jl/actions/workflows/CI.yml/badge.svg?branch=main)](https://github.com/SDXorg/PySD.jl/actions/workflows/CI.yml)
-[![Coverage](https://codecov.io/gh/SDXorg/PySD.jl/graph/badge.svg)](https://codecov.io/gh/SDXorg/PySD.jl)
+[![Coverage](https://coveralls.io/repos/github/SDXorg/PySD.jl/badge.svg?branch=main)](https://coveralls.io/github/SDXorg/PySD.jl?branch=main)
 [![Docs](https://img.shields.io/badge/docs-stable-blue.svg)](https://sdxorg.github.io/PySD.jl/stable/)
 [![Docs](https://img.shields.io/badge/docs-dev-blue.svg)](https://sdxorg.github.io/PySD.jl/dev/)
 
