@@ -13,7 +13,7 @@ makedocs(;
     modules = [PySD, Base.get_extension(PySD, :PySDSciMLBaseExt)],
     format = Documenter.HTML(;
         prettyurls = get(ENV, "CI", nothing) == "true",
-        canonical = "https://sdxorg.github.io/PySD.jl",
+        canonical = "https://sdxorg.github.io/PySD.jl/stable",
         edit_link = "main",
         size_threshold_ignore = ["functions.md", "api.md"],
     ),
