@@ -35,4 +35,4 @@ warning.
 
 ## Contributing
 
-See [CONTRIBUTING.md](https://github.com/rogersamso/PySD.jl/blob/main/CONTRIBUTING.md).
+See [CONTRIBUTING.md](https://github.com/SDXorg/PySD.jl/blob/main/CONTRIBUTING.md).
