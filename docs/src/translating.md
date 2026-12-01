@@ -13,12 +13,11 @@ The builder is part of [PySD](https://github.com/SDXorg/pysd):
 pip install pysd
 ```
 
-The DSL backend (`backend="dsl"`) comes with the PySD release that includes
-[SDXorg/pysd#526](https://github.com/SDXorg/pysd/pull/526).  Until then,
-install PySD from that pull request:
+The DSL backend (`backend="dsl"`) comes with PySD 3.15.0.  Until that
+release is on PyPI, install PySD from its main branch:
 
 ```sh
-pip install "pysd @ git+https://github.com/SDXorg/pysd.git@refs/pull/526/head"
+pip install "pysd @ git+https://github.com/SDXorg/pysd.git"
 ```
 
 ```python

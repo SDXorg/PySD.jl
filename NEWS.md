@@ -1,7 +1,7 @@
 # PySD.jl news
 
 What changes in each version, newest first.  Each version's
-[release](https://github.com/rogersamso/PySD.jl/releases) has the full notes
+[release](https://github.com/SDXorg/PySD.jl/releases) has the full notes
 and the tests run before it.
 
 ## 0.14.0 (2026-11-14)
@@ -314,7 +314,7 @@ what isn't translated yet, as of 0.6.0.  The code is the same as 0.6.0.
 ### Changed
 
 - **Fixed delays and SAMPLE IF TRUE keep histories instead of hidden stocks**
-  ([#33](https://github.com/rogersamso/PySD.jl/issues/33)).  With Euler steps
+  ([#33](https://github.com/SDXorg/PySD.jl/issues/33)).  With Euler steps
   of Δt (`run_model(m)`, or `Euler()` with `dt = Δt`) they give Vensim's values
   as before, now copied exactly (the stocks gave s + (x - s), off in the last
   digit at times), and the state vector no longer holds a stage per step of
@@ -338,7 +338,7 @@ what isn't translated yet, as of 0.6.0.  The code is the same as 0.6.0.
   model (about 71,000 states), the initial values, a step and a saved row
   compile in 113, 38 and 36 s, from 143, 52 and 55 s.
 - **Documentation** (#38), built with Documenter.jl and published at
-  https://rogersamso.github.io/PySD.jl/: the guide, every Vensim function,
+  https://sdxorg.github.io/PySD.jl/: the guide, every Vensim function,
   the reference.
 
 ## 0.3.2 (2026-10-29)
@@ -348,26 +348,26 @@ what isn't translated yet, as of 0.6.0.  The code is the same as 0.6.0.
 - Stiff solvers that compute the Jacobian with ForwardDiff (`Rodas5P()` and
   the other Rosenbrock methods, by default) work on models with arrays: the
   step writes into buffers of its state's number type when it isn't the
-  run's ([#31](https://github.com/rogersamso/PySD.jl/pull/31)).
+  run's ([#31](https://github.com/SDXorg/PySD.jl/pull/31)).
 
 ## 0.3.1 (2026-10-29)
 
 ### New
 
 - **Derivatives and uncertainties through a run**
-  ([#26](https://github.com/rogersamso/PySD.jl/pull/26)).  A run computes in
+  ([#26](https://github.com/SDXorg/PySD.jl/pull/26)).  A run computes in
   the number type of its parameters: with ForwardDiff.jl, the exact
   derivative of any result in a parameter (for calibration, or sensitivity),
   and with Measurements.jl, a parameter's uncertainty carried to every
   result, in one run.
-- **SciML's ODE solvers** ([#27](https://github.com/rogersamso/PySD.jl/pull/27)).
+- **SciML's ODE solvers** ([#27](https://github.com/SDXorg/PySD.jl/pull/27)).
   `run_model(m, solver)` runs a model with any of them and gives the same
   `Results`; `ODEProblem(m)` is the model as a SciML problem (callbacks,
   ensembles of runs, …), and `Results(m, sol)` the values from its solution.
   Euler with steps of Δt gives Vensim's values; with other solvers, fixed
   delays and `sample_if_true` aren't Vensim's, and `run_model` warns.
   Loaded with SciMLBase, which any SciML solver package loads.
-- **Results as tables** ([#28](https://github.com/rogersamso/PySD.jl/pull/28)).
+- **Results as tables** ([#28](https://github.com/SDXorg/PySD.jl/pull/28)).
   `Results` is a Tables.jl table, a column per name and element named as in
   Vensim's outputs and Python PySD's DataFrame (`stock[north,a]`), so
   `DataFrame(r)` and `CSV.write(path, r)` work; `DimStack(r)` is a
@@ -376,10 +376,10 @@ what isn't translated yet, as of 0.6.0.  The code is the same as 0.6.0.
 
 ### Project
 
-- MIT license ([#23](https://github.com/rogersamso/PySD.jl/pull/23)), a
-  contributing guide ([#22](https://github.com/rogersamso/PySD.jl/pull/22)),
+- MIT license ([#23](https://github.com/SDXorg/PySD.jl/pull/23)), a
+  contributing guide ([#22](https://github.com/SDXorg/PySD.jl/pull/22)),
   and test coverage on Codecov
-  ([#24](https://github.com/rogersamso/PySD.jl/pull/24)).
+  ([#24](https://github.com/SDXorg/PySD.jl/pull/24)).
 
 ### Compatibility
 
@@ -391,7 +391,7 @@ one: SciMLBase (2.116 or later).
 
 ### New
 
-- **The DSL** ([#21](https://github.com/rogersamso/PySD.jl/pull/21)): models
+- **The DSL** ([#21](https://github.com/SDXorg/PySD.jl/pull/21)): models
   written in Julia with `@equations`, `Model` and `run_model`, every name
   declared with its unit and description; arrays with DimensionalData
   dimensions, smooths, delays, trends, sample-if-true, lookups, and inputs
@@ -429,7 +429,7 @@ Julia 1.11 it allocates nothing.
 - `LN`, `SQRT`, `ARCSIN`, `ARCCOS` and `LOG` out of their domain give NaN,
   as numpy, instead of a `DomainError` (a branch of `IF THEN ELSE` that
   isn't taken stopped the run)
-  ([#15](https://github.com/rogersamso/PySD.jl/pull/15)).
+  ([#15](https://github.com/SDXorg/PySD.jl/pull/15)).
 - A named range local to several sheets is read from the requested sheet.
 
 ## 0.2.5 (2026-10-23)
@@ -439,7 +439,7 @@ Julia 1.11 it allocates nothing.
 - Scenarios for generated ODE models: `params(; name = value, …)` builds the
   constants, lookups and data with other values, and what is computed from
   them follows; replacing a lookup doesn't compile the model again
-  ([#14](https://github.com/rogersamso/PySD.jl/pull/14)).
+  ([#14](https://github.com/SDXorg/PySD.jl/pull/14)).
 
 ### Fixed
 
@@ -451,10 +451,10 @@ Julia 1.11 it allocates nothing.
 ### Fixed
 
 - `pysd_xidz` and `pysd_zidz` treat denominators below 1e-6 as zero, also
-  in MTK models ([#12](https://github.com/rogersamso/PySD.jl/pull/12)).
+  in MTK models ([#12](https://github.com/SDXorg/PySD.jl/pull/12)).
 - Excel numbers stored as text are read as numbers, and square blocks of
   Excel series take their direction from the x range
-  ([#13](https://github.com/rogersamso/PySD.jl/pull/13)).
+  ([#13](https://github.com/SDXorg/PySD.jl/pull/13)).
 
 ## 0.2.3 (2026-10-22)
 
@@ -463,7 +463,7 @@ Julia 1.11 it allocates nothing.
 - `pysd_vector_select` takes Vensim's five arguments and its 11 numerical
   actions; `:raw` data give values at the data times only; Excel series with
   missing values are filled as Python PySD does
-  ([#9](https://github.com/rogersamso/PySD.jl/pull/9)).
+  ([#9](https://github.com/SDXorg/PySD.jl/pull/9)).
 
 ## 0.2.2 (2026-10-22)
 
@@ -471,7 +471,7 @@ Julia 1.11 it allocates nothing.
 
 - `.xls` files and delimited text files (`.csv`, `.tab`, …) for GET XLS and
   GET DIRECT CONSTANTS, LOOKUPS and DATA, as Python PySD
-  ([#7](https://github.com/rogersamso/PySD.jl/pull/7)).
+  ([#7](https://github.com/SDXorg/PySD.jl/pull/7)).
 
 ### Fixed
 
