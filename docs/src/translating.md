@@ -14,7 +14,7 @@ pip install pysd
 ```
 
 The DSL backend (`backend="dsl"`) comes with PySD 3.15.0.  Until that
-release is on PyPI, install PySD from its main branch:
+release is on PyPI, install PySD from its `master` branch:
 
 ```sh
 pip install "pysd @ git+https://github.com/SDXorg/pysd.git"
