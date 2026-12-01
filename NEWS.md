@@ -4,6 +4,19 @@ What changes in each version, newest first.  Each version's
 [release](https://github.com/SDXorg/PySD.jl/releases) has the full notes
 and the tests run before it.
 
+## 0.14.1 (2026-12-01)
+
+### Changed
+
+- **PySD.jl lives at [SDXorg/PySD.jl](https://github.com/SDXorg/PySD.jl)**,
+  next to PySD.  The old address redirects for git and the web, but the
+  documentation moved to https://sdxorg.github.io/PySD.jl/.  Clones made
+  before the move can point at the new address with
+  `git remote set-url origin https://github.com/SDXorg/PySD.jl.git`.
+- Coverage is reported to Coveralls, as PySD's is.
+
+No code changes: models translated for 0.14.0 run unchanged.
+
 ## 0.14.0 (2026-11-14)
 
 ### Changed
