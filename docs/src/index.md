@@ -22,7 +22,7 @@ PySD.jl isn't in Julia's General registry yet.  Install it from GitHub:
 
 ```julia
 using Pkg
-Pkg.develop(url = "https://github.com/rogersamso/PySD.jl")
+Pkg.develop(url = "https://github.com/SDXorg/PySD.jl")
 ```
 
 `Pkg.develop` clones the repository (into `~/.julia/dev/PySD`, on `main`;
