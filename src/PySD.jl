@@ -14,6 +14,8 @@ using DelimitedFiles: readdlm
 using DimensionalData
 using DimensionalData: AbstractDimArray, DimArray, broadcast_dims
 using RuntimeGeneratedFunctions
+import CommonSolve
+using CommonSolve: init, step!, solve!, solve
 import PrecompileTools
 import Tables
 import Unitful
@@ -83,6 +85,10 @@ export PythonMath,
 export @equations, EquationSet, Model, run_model, Results, StatefulOperator, excel, check_units, variables,
        series_file, @precompile_model, @u_str, NoUnits, PySDUnits
 
+# a run step by step: CommonSolve's functions (the same as SciML's and
+# Agents.jl's, so the names never clash), for models
+export Simulation, init, step!, solve!, solve, results
+
 include("libm.jl")
 include("pythonmath.jl")
 include("helpers.jl")
@@ -103,6 +109,7 @@ include("dsl/lower.jl")
 include("dsl/numerics.jl")
 include("dsl/codegen.jl")
 include("dsl/run.jl")
+include("dsl/stepping.jl")
 include("dsl/tables.jl")
 include("dsl/variables.jl")
 include("dsl/units_check.jl")

@@ -458,6 +458,7 @@ include("test_dsl.jl")
 include("test_sciml.jl")
 include("test_threads.jl")
 include("test_ticks.jl")
+include("test_stepping.jl")
 
 @testset "out of the domain: NaN, as numpy" begin
     @test PythonMath.log(1.0) == 0.0 && isnan(PythonMath.log(-1.0))
