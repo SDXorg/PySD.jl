@@ -795,7 +795,7 @@ one without `Ti`.  Other dimensions stay.  It is
 `Raster(grid_array(DimArray(select_times(results; every), name)))`: the
 values, the time (with its unit) and the metadata (`units`, `long_name`,
 `description`) are [`DimArray`](@ref DimensionalData.DimArray(::Results, ::Union{Symbol,AbstractString}))`(results, name)`'s,
-which NetCDF and Zarr files keep as attributes.
+which NetCDF files keep as attributes.
 
 Needs Rasters.jl.
 
@@ -813,8 +813,9 @@ function result_raster end
 Write the names over a `cell` dimension (or over X and Y) to a raster file,
 a layer per name with a time dimension: `Rasters.write(path, RasterStack(…))`
 of their [`result_raster`](@ref)s, in the format of the extension of `path`
-(`.nc` NetCDF, `.zarr` Zarr with ZarrDatasets.jl loaded, `.tif` GeoTIFF for
-a name without time).  Choose the names and times first, as for any file
+(`.nc`, NetCDF, the format tested).  Zarr doesn't work yet: Rasters' Zarr
+writer (with ZarrDatasets.jl 0.1) fails on the NaN of cells without data.
+Choose the names and times first, as for any file
 ([`select_variables`](@ref), [`select_times`](@ref)); the second form does it
 for you.  A name with more dimensions than the cells gives a layer per
 element (`allocated_west`).  Layers have the names' units and descriptions.

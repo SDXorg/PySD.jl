@@ -88,12 +88,15 @@ over fewer cells at the borders.  Weights that are 0 aren't stored.  For the
 mean over the neighbours rather than the sum, use
 [`aggregation_matrix`](@ref) (each row divided by its sum).
 
+Three cells in a row; the kernel weighs the cell to the west 1, the cell itself 2 and the one to
+the east 3:
+
 ```jldoctest
 julia> using PySD, DimensionalData
 
 julia> cell = grid_cells(DimArray(ones(3, 1), (X(1:3), Y(1:1))));
 
-julia> W = focal_matrix(cell, [1 2 3]');            # the cell to the west, itself, the one to the east
+julia> W = focal_matrix(cell, [1 2 3]');
 
 julia> Matrix(parent(W))
 3×3 Matrix{Float64}:
@@ -155,12 +158,12 @@ the 4 cells that share a side (`connectivity = 4`, rook) or those 8 and the
 cell isn't its own neighbour.  `W * x` is the sum over each cell's
 neighbours, `aggregation_matrix(W) * x` their mean; cells at the borders and
 next to masked cells have fewer.  It is [`focal_matrix`](@ref) with the
-kernel of the neighbours.
+kernel of the neighbours.  Three cells of a 2 × 2 grid (one has no value):
 
 ```jldoctest
 julia> using PySD, DimensionalData
 
-julia> cell = grid_cells(DimArray([1.0 1.0; 1.0 NaN], (X(1:2), Y(1:2))));   # 3 cells
+julia> cell = grid_cells(DimArray([1.0 1.0; 1.0 NaN], (X(1:2), Y(1:2))));
 
 julia> Matrix(parent(cell_neighbours(cell; connectivity = 4)))
 3×3 Matrix{Float64}:

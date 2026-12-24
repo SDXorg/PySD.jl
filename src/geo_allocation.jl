@@ -39,6 +39,8 @@ In equations, its value is the target map at each step, for instance
 the allocation jumps when a cell changes class, so run such a model with
 fixed steps (`Euler`).
 
+One region of four cells of 1 ha, which needs 1 ha of forest and 3 of crops:
+
 ```jldoctest
 julia> using PySD, DimensionalData
 
@@ -46,7 +48,7 @@ julia> cell, class, region = Dim{:cell}(1:4), Dim{:class}([:forest, :crop]), Dim
 
 julia> suitability = DimArray([0.9 0.1; 0.8 0.7; 0.2 0.6; 0.1 0.9], (cell, class));
 
-julia> demand = DimArray([1.0 3.0], (region, class));        # 1 ha of forest, 3 of crops
+julia> demand = DimArray([1.0 3.0], (region, class));
 
 julia> parent(allocate_land(suitability, demand, DimArray(ones(1, 4), (region, cell)), 1.0))
 4×2 Matrix{Float64}:
