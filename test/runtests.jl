@@ -51,7 +51,7 @@ Base.getindex(s::FakeSol, i::Int, ::Colon) = [u[i] for u in s.u]
     # itself doesn't, now that Symbolics, which loaded SciMLBase and Latexify,
     # is one of them)
     Aqua.test_all(PySD; stale_deps = (; ignore = [:Aqua, :ForwardDiff, :Measurements, :OrdinaryDiffEqLowOrderRK,
-                                                  :Latexify, :SciMLBase, :Symbolics]))
+                                                  :Latexify, :SciMLBase, :Symbolics, :CSV, :Parquet2]))
 end
 
 @testset "check_compat" begin
@@ -455,6 +455,7 @@ include("test_params.jl")
 include("test_numpy_order.jl")
 include("test_number_types.jl")
 include("test_dsl.jl")
+include("test_export.jl")
 include("test_sciml.jl")
 include("test_threads.jl")
 include("test_ticks.jl")
@@ -518,6 +519,7 @@ end
 # its extension isn't checked here)
 @testset "Aqua: extensions" begin
     own = [PySD.Model, PySD.Results, PySD.PySDTicks, PySD.run_model, PySD.save_results,
+           PySD.write_table, PySD.FileFormat,
            PySD.pysd_ticks_callback, PySD._latex_model,
            # what the Symbolics extension registers or gives symbolic methods
            PySD.PySDRecord, PySD._trunc, PySD._symbolic,
@@ -528,7 +530,7 @@ end
            pysd_tick_uniform, pysd_tick_normal, pysd_tick_exponential]
     # (registering a function adds methods of Symbolics' functions for its type)
     own = [own; [typeof(f) for f in own if f isa Function]]
-    for name in (:PySDSciMLBaseExt, :PySDLatexifyExt, :PySDSymbolicsExt)
+    for name in (:PySDSciMLBaseExt, :PySDLatexifyExt, :PySDSymbolicsExt, :PySDParquet2Ext, :PySDCSVExt)
         ext = Base.get_extension(PySD, name)
         @test ext !== nothing
         ext === nothing || Aqua.test_piracies(ext; treat_as_own = own)

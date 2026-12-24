@@ -17,24 +17,13 @@ _tabular_names(r::Results) =
 
 The results as a DimensionalData `DimStack`: a layer per name, over the time
 (`Ti`) and the name's dimensions; parameters and constants without the time.
+Each layer is `DimArray(results, name)`, with the name's unit and description.
 Saved to NetCDF, plotted, or as a long table (a row per time and element)
 with Tables.jl.
 """
 function DimensionalData.DimStack(r::Results)
-    ti = Ti(r.time)
-    names, layers = Symbol[], AbstractDimArray[]
-    for name in _tabular_names(r)
-        v, x = r.model.byname[name], r[name]
-        if v.kind in (:parameter, :constant)
-            push!(layers, isempty(v.dims) ? DimArray(fill(x), ()) : x)
-        elseif isempty(v.dims)
-            push!(layers, DimArray(x, (ti,)))
-        else
-            push!(layers, DimArray(stack(parent.(x); dims = 1), (ti, v.dims...)))
-        end
-        push!(names, name)
-    end
-    return DimStack(NamedTuple{Tuple(names)}(Tuple(layers)))
+    names = _tabular_names(r)
+    return DimStack(NamedTuple{Tuple(names)}(Tuple(DimArray(r, name) for name in names)))
 end
 
 # The columns of a run's results: Vensim's names for the elements of arrays,
