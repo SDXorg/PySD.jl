@@ -11,6 +11,7 @@ using Rasters: AbstractRaster, GeoFormatTypes
 using DimensionalData
 using DimensionalData: Dimension, XDim, YDim
 import Unitful
+import SparseArrays
 
 # a Raster's missingval marks the cells without a value too
 PySD.grid_cells(x::AbstractRaster; name::Symbol = :cell) =
@@ -81,23 +82,34 @@ function PySD.zonal_values(f, x::AbstractDimArray, @nospecialize(region::Dimensi
 end
 
 function PySD.region_membership(@nospecialize(cell::Dimension), @nospecialize(region::Dimension);
-                                boundary::Symbol = :center)
+                                boundary::Symbol = :center, sparse::Bool = false)
     g = _grid(cell)
     _check_crs(region, g)
     geoms = region_geometry(region)
     ids = rasterize(last, geoms; to = _template(g), fill = 1:length(geoms), missingval = 0, boundary,
                     progress = false, threaded = false)
     at = parent(cell_values(ids, cell))
-    return DimArray(Float64[at[c] == k for k in eachindex(geoms), c in eachindex(at)], (region, cell))
+    cells = findall(>(0), at)
+    M = SparseArrays.sparse(Int.(at[cells]), cells, 1.0, length(geoms), length(at))
+    return DimArray(sparse ? M : Matrix(M), (region, cell))
 end
 
-function PySD.region_coverage(@nospecialize(cell::Dimension), @nospecialize(region::Dimension))
+function PySD.region_coverage(@nospecialize(cell::Dimension), @nospecialize(region::Dimension); sparse::Bool = false)
     g = _grid(cell)
     _check_crs(region, g)
     tmpl = _template(g)
-    shares = [parent(cell_values(Rasters.coverage(geom; to = tmpl, progress = false, verbose = false), cell))
-              for geom in region_geometry(region)]
-    return DimArray(permutedims(reduce(hcat, shares)), (region, cell))
+    I, J, V = Int[], Int[], Float64[]
+    for (k, geom) in enumerate(region_geometry(region))          # one region's raster at a time
+        share = parent(cell_values(Rasters.coverage(geom; to = tmpl, progress = false, verbose = false), cell))
+        for (c, v) in enumerate(share)
+            v > 0 || continue
+            push!(I, k)
+            push!(J, c)
+            push!(V, v)
+        end
+    end
+    M = SparseArrays.sparse(I, J, V, length(region), length(cell))
+    return DimArray(sparse ? M : Matrix(M), (region, cell))
 end
 
 # --- results ----------------------------------------------------------------------

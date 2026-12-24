@@ -158,7 +158,10 @@ end
 _named_error(name, @nospecialize(e)) = e isa ErrorException ? error("`$name`: " * e.msg) : rethrow()
 
 _plain(@nospecialize(x), ::Tuple{}) = x
-_plain(@nospecialize(x::AbstractDimArray), @nospecialize(dims)) = Array(parent(_align(x, dims)))
+_plain(@nospecialize(x::AbstractDimArray), @nospecialize(dims)) = _plain_array(parent(_align(x, dims)))
+# (a sparse matrix stays sparse: products with it are sparse ones)
+_plain_array(a::SparseArrays.AbstractSparseArray) = a
+_plain_array(a) = Array(a)
 _plain(@nospecialize(x::AbstractDimArray), ::Tuple{}) = ndims(x) == 0 ? x[] : x
 _plain(@nospecialize(x), @nospecialize(dims)) = x
 

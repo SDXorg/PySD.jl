@@ -376,6 +376,11 @@ The regional sum needs no other matrix: it is `membership * x`.  In equations
 both are matrix products, a parameter over `[region, cell]` times a variable
 over `[cell]`: `forest_by_region ~ in_region * forest`.
 
+A sparse matrix gives a sparse matrix.  For any weights matrix (neighbours,
+[`cell_neighbours`](@ref); adjacent regions, [`region_adjacency`](@ref)),
+`aggregation_matrix(W)` is the row-standardised matrix: `W * x` the sum over
+the neighbours, `aggregation_matrix(W) * x` their mean.
+
 ```jldoctest
 julia> using PySD, DimensionalData
 
@@ -391,12 +396,14 @@ julia> parent(aggregation_matrix(in_region; weights = [1.0, 3.0, 2.0]))
 """
 function aggregation_matrix(membership::AbstractDimArray; weights = nothing)
     ndims(membership) == 2 || error("a membership matrix is over [region, cell]")
-    A = Float64.(parent(membership))
+    A = _float_matrix(parent(membership))
     w = weights === nothing ? ones(size(A, 2)) : _cellweights(weights, DimensionalData.dims(membership, 2))
-    W = A .* w'
-    totals = sum(W; dims = 2)
-    return DimArray(ifelse.(totals .> 0, W ./ totals, 0.0), DimensionalData.dims(membership))
+    W = A * LinearAlgebra.Diagonal(w)                  # (sparse stays sparse)
+    totals = vec(sum(W; dims = 2))
+    return DimArray(LinearAlgebra.Diagonal(map(t -> t > 0 ? 1 / t : 0.0, totals)) * W, DimensionalData.dims(membership))
 end
+_float_matrix(A::SparseArrays.AbstractSparseMatrix) = SparseArrays.SparseMatrixCSC{Float64,Int}(A)
+_float_matrix(A::AbstractMatrix) = Matrix{Float64}(A)
 
 """
     disaggregation_matrix(membership, weights)
@@ -716,23 +723,28 @@ Needs Rasters.jl.
 function zonal_values end
 
 """
-    region_membership(cell, region; boundary = :center)
+    region_membership(cell, region; boundary = :center, sparse = false)
 
 Which cells are in which region: a matrix over `[region, cell]` of 1 and 0,
 the region that has the cell's centre (`Rasters.rasterize`).  The regional
 sum of a cell value is `membership * x`; see [`aggregation_matrix`](@ref)
 and [`disaggregation_matrix`](@ref).
 
+With `sparse = true`, a sparse matrix (SparseArrays), built without the dense
+one: a value per cell rather than per region and cell (23 MB rather than
+380 MB for a million cells and 50 regions).  Equations use it as the dense
+one (the matrix product is sparse).
+
 Needs Rasters.jl.
 """
 function region_membership end
 
 """
-    region_coverage(cell, region)
+    region_coverage(cell, region; sparse = false)
 
 The fraction of each cell covered by each region (`Rasters.coverage`), a
 matrix over `[region, cell]`: as [`region_membership`](@ref), for cells that
-regions share.
+regions share; `sparse = true` for a sparse one.
 
 Needs Rasters.jl.
 """

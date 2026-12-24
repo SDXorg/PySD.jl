@@ -3,6 +3,7 @@ module PySD
 using DataInterpolations
 import Libdl
 import LinearAlgebra
+import SparseArrays
 import NaNMath
 using FunctionWrappers: FunctionWrapper
 using NCDatasets
