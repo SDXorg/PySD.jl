@@ -41,7 +41,7 @@ PySDSymbolicsExt = "Symbolics"
 [compat]
 Aqua = "0.8.18"
 DataAPI = "1.16"
-CSV = "0.10"
+CSV = "0.10.15, 1"
 DataInterpolations = "7.0.1, 8"
 DelimitedFiles = "1.9.1"
 DimensionalData = "0.30"
