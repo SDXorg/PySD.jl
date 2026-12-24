@@ -465,6 +465,7 @@ include("test_stepping.jl")
 include("test_agents.jl")
 include("test_hybrid_example.jl")
 include("test_geo.jl")
+include("test_geo_ops.jl")
 
 @testset "out of the domain: NaN, as numpy" begin
     @test PythonMath.log(1.0) == 0.0 && isnan(PythonMath.log(-1.0))
