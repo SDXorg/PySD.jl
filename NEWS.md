@@ -4,6 +4,24 @@ What changes in each version, newest first.  Each version's
 [release](https://github.com/SDXorg/PySD.jl/releases) has the full notes
 and the tests run before it.
 
+## Unreleased
+
+### Added
+
+- **A run step by step**, with CommonSolve's interface (the one SciML's
+  solvers and Agents.jl use): `sim = init(model; params, inputs)` starts a
+  run, `step!(sim)` advances it one step of Δt, `step!(sim, dt, true)` by a
+  time, `solve!(sim)` to the end; `solve(model)` gives exactly what
+  `run_model(model)` gives.  Between steps, `sim[name]` reads any name now and
+  `sim[name] = x` sets a parameter, an input or a stock from now on (the
+  constants are computed again; delays, smooths, trends, samples, fixed
+  delays and random draws go on correctly); `results(sim)` gives what was
+  saved so far, as `run_model`'s `Results`.  So a model can be coupled with
+  other models, such as agent-based models: the guide's new pages "Step by
+  step, and coupling with other models" and "A hybrid model: system dynamics
+  and agents" show it with Agents.jl.  CommonSolve is a new (small)
+  dependency; Agents.jl is not one.
+
 ## 0.14.1 (2026-12-02)
 
 ### Changed
