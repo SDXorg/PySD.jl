@@ -36,6 +36,17 @@ Models translated for 0.14.0 and 0.14.1 run unchanged: nothing is removed or ren
   table) and `PySD.write_netcdf` (any DimArrays, CF conventions).
 - Parquet and CSV are package extensions (`PySDParquet2Ext`, `PySDCSVExt`):
   PySD.jl loads neither package itself.
+- **Spatial models** (phase 1): regions from vector files or any
+  GeoInterface table (`region_dim`), raster cells as a model dimension
+  (`grid_cells`), inputs on the grid (`on_grid`, `cell_values`,
+  `cell_area`, `zonal_values`, `time_series`), cells linked to regions by
+  matrices (`region_membership`, `region_coverage`, `aggregation_matrix`,
+  `disaggregation_matrix`), results to NetCDF and GeoPackage
+  (`result_raster`, `save_rasters`, `region_table`, `save_regions`) and an
+  area-conservation check (`check_area`).  The readers and writers are
+  package extensions, loaded with Rasters.jl, GeoDataFrames.jl or
+  GeoInterface.jl; see the "Spatial models" guide.  Translated models are
+  unchanged.
 
 ### Changed
 

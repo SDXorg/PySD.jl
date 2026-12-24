@@ -4,6 +4,7 @@
 using Documenter, PySD
 using DimensionalData                           # for the docstring of DimArray(::Results, name)
 using OrdinaryDiffEqLowOrderRK, SciMLBase       # loads PySD's SciML extension, for its docstrings
+using Rasters, ArchGDAL, GeoDataFrames           # the spatial extensions, for the spatial guide
 
 # NEWS.md is the changelog page, as it is in the repository
 cp(joinpath(@__DIR__, "..", "NEWS.md"), joinpath(@__DIR__, "src", "news.md"); force = true)
@@ -48,7 +49,7 @@ makedocs(;
         prettyurls = get(ENV, "CI", nothing) == "true",
         canonical = "https://sdxorg.github.io/PySD.jl/stable",
         edit_link = "main",
-        size_threshold_ignore = ["functions.md", "api.md"],
+        size_threshold_ignore = ["functions.md", "api.md", "spatial.md"],
     ),
     pages = [
         "Home" => "index.md",
@@ -64,10 +65,11 @@ makedocs(;
             "Models as packages" => "packages.md",
             "Performance" => "performance.md",
             "Exploring a model in the browser" => "explorer.md",
+            "Spatial models" => "spatial.md",
         ],
         "Vensim functions" => "functions.md",
         "Reference" => "api.md",
-        "Development" => "development.md",
+        "Development" => ["development.md", "Spatial models: design" => "spatial_design.md"],
         "News" => "news.md",
     ],
     checkdocs = :exports,
