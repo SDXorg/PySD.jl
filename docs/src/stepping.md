@@ -160,6 +160,10 @@ there is no clash between the two packages.
 using PySD, Agents, Random
 ```
 
+Two patterns follow, kept short.  For a complete model, with its design
+explained, figures and scenarios, see [A hybrid model: system dynamics and
+agents](@ref).
+
 ### One SD model and one agent-based model
 
 An epidemic among people (agents) who meet each other.  How many people each

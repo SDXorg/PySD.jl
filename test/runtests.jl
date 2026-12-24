@@ -51,7 +51,7 @@ Base.getindex(s::FakeSol, i::Int, ::Colon) = [u[i] for u in s.u]
     # itself doesn't, now that Symbolics, which loaded SciMLBase and Latexify,
     # is one of them)
     Aqua.test_all(PySD; stale_deps = (; ignore = [:Agents, :Aqua, :ForwardDiff, :Measurements, :OrdinaryDiffEqLowOrderRK,
-                                                  :Latexify, :SciMLBase, :Symbolics]))
+                                                  :Latexify, :SciMLBase, :Statistics, :Symbolics]))
 end
 
 @testset "check_compat" begin
@@ -460,6 +460,7 @@ include("test_threads.jl")
 include("test_ticks.jl")
 include("test_stepping.jl")
 include("test_agents.jl")
+include("test_hybrid_example.jl")
 
 @testset "out of the domain: NaN, as numpy" begin
     @test PythonMath.log(1.0) == 0.0 && isnan(PythonMath.log(-1.0))

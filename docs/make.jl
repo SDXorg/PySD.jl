@@ -43,6 +43,7 @@ makedocs(;
             "Solvers and the model's ticks" => "solvers.md",
             "Sensitivity and derivatives" => "sensitivity.md",
             "Step by step, and coupling with other models" => "stepping.md",
+            "A hybrid model: system dynamics and agents" => "hybrid_example.md",
             "Models as packages" => "packages.md",
             "Exploring a model in the browser" => "explorer.md",
         ],

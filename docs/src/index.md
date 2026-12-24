@@ -15,7 +15,8 @@ System dynamics models in Julia: Vensim models translated by
   ([Sensitivity and derivatives](@ref)).
 - **Step** it, read and set its names between steps, and couple it with
   other models, such as agent-based models with Agents.jl
-  ([Step by step, and coupling with other models](@ref)).
+  ([Step by step, and coupling with other models](@ref);
+  a complete example: [A hybrid model: system dynamics and agents](@ref)).
 - **Load** a large model in seconds by keeping it in a package
   ([Models as packages](@ref)).
 
