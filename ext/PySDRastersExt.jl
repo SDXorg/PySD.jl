@@ -149,7 +149,7 @@ function PySD.save_rasters(path::AbstractString, res::Results, names::Symbol...;
     isempty(names) && error("no variable of the run is over raster cells")
     layers = reduce(vcat, [_layers(PySD.result_raster(res, n; every), n) for n in names])
     st = RasterStack((; (first(l) => Raster(copy(last(l))) for l in layers)...))
-    write(path, st; force)
+    write(path, st; force, verbose = false)        # (no-data cells read back as missing)
     return path
 end
 
