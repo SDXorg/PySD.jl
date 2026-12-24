@@ -50,7 +50,7 @@ Base.getindex(s::FakeSol, i::Int, ::Colon) = [u[i] for u in s.u]
     # dependencies, and so the weak dependencies the tests load (which PySD by
     # itself doesn't, now that Symbolics, which loaded SciMLBase and Latexify,
     # is one of them)
-    Aqua.test_all(PySD; stale_deps = (; ignore = [:Aqua, :ForwardDiff, :Measurements, :OrdinaryDiffEqLowOrderRK,
+    Aqua.test_all(PySD; stale_deps = (; ignore = [:Agents, :Aqua, :ForwardDiff, :Measurements, :OrdinaryDiffEqLowOrderRK,
                                                   :Latexify, :SciMLBase, :Symbolics]))
 end
 
@@ -459,6 +459,7 @@ include("test_sciml.jl")
 include("test_threads.jl")
 include("test_ticks.jl")
 include("test_stepping.jl")
+include("test_agents.jl")
 
 @testset "out of the domain: NaN, as numpy" begin
     @test PythonMath.log(1.0) == 0.0 && isnan(PythonMath.log(-1.0))

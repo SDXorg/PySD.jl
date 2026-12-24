@@ -35,6 +35,7 @@ PySDSciMLBaseExt = "SciMLBase"
 PySDSymbolicsExt = "Symbolics"
 
 [compat]
+Agents = "7"
 Aqua = "0.8.18"
 CommonSolve = "0.2.4"
 DataInterpolations = "7.0.1, 8"
@@ -65,6 +66,7 @@ XLSX = "0.11"
 julia = "1.10"
 
 [extras]
+Agents = "46ada45e-f475-11e8-01d0-f70cc89e6671"
 Aqua = "4c88cf16-eb10-579e-8560-4a9242c79595"
 ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
 Latexify = "23fbe1c1-3f47-55db-b15f-69d7ec21a316"
@@ -75,4 +77,4 @@ Symbolics = "0c5d862f-8b57-4792-8d23-62f2024744c7"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [targets]
-test = ["Aqua", "ForwardDiff", "Latexify", "Measurements", "OrdinaryDiffEqLowOrderRK", "SciMLBase", "Symbolics", "Test"]
+test = ["Agents", "Aqua", "ForwardDiff", "Latexify", "Measurements", "OrdinaryDiffEqLowOrderRK", "SciMLBase", "Symbolics", "Test"]
