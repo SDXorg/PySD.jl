@@ -1,4 +1,5 @@
 [deps]
+Agents = "46ada45e-f475-11e8-01d0-f70cc89e6671"
 DimensionalData = "0703355e-b756-11e9-17c0-8b28908087d0"
 Documenter = "e30172f5-a6a5-5a46-863b-614d45cd2de4"
 ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
@@ -12,4 +13,5 @@ Unitful = "1986cc42-f94f-5a68-af5c-568840ba703d"
 PySD = {path = ".."}
 
 [compat]
+Agents = "7"
 Documenter = "1"
