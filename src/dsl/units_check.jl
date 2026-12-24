@@ -181,6 +181,12 @@ function _ucheck(c::UnitCheck, x, v, src)
         foreach(x -> _ucheck(c, x, v, src), args[2:3])
         return _all_same(c, Any[_ucheck(c, args[1], v, src), _ucheck(c, args[end - (f === allocate_available ? 2 : 1)], v, src)],
                          v, src, "the request and the supply")
+    elseif f === allocate_land                                      # 1 or 0: a cell's class
+        _ucheck(c, args[1], v, src)
+        _ucheck(c, args[3], v, src)
+        _all_same(c, [_ucheck(c, args[2], v, src), _ucheck(c, args[4], v, src)], v, src,
+                  "allocate_land's demand and the cells' area")
+        return Unitful.NoUnits
     elseif f === LinearAlgebra.inv
         return _div(_ANY, _ucheck(c, args[1], v, src))
     elseif f === LinearAlgebra.I

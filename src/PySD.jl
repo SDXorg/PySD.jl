@@ -99,7 +99,8 @@ export region_dim, region_geometry, region_crs, region_attribute,
        aggregation_matrix, disaggregation_matrix, region_table, check_area, AreaCheck,
        on_grid, cell_area, zonal_values, region_membership, region_coverage,
        result_raster, save_rasters, save_regions,
-       focal_matrix, cell_neighbours, shift_matrix, cell_centres, distance_to, region_adjacency
+       focal_matrix, cell_neighbours, shift_matrix, cell_centres, distance_to, region_adjacency,
+       allocate_land
 
 include("libm.jl")
 include("pythonmath.jl")
@@ -113,6 +114,7 @@ include("ticks.jl")
 include("dsl/units.jl")
 include("dsl/syntax.jl")
 include("dsl/operators.jl")
+include("geo_allocation.jl")      # (an operator of the equations too)
 include("dsl/history.jl")
 include("dsl/inputs.jl")
 include("dsl/resolve.jl")
