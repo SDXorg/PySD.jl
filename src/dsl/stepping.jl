@@ -263,13 +263,29 @@ _tf(sim) = _tf(sim, getfield(sim, :steps))
 _tf(sim, ::FixedSteps) = sim.model.tf
 _tf(sim, s::ChangingSteps) = _now(s.stop, _now!(sim), sim.p)
 
-function _step!(sim::Simulation, s::FixedSteps)
-    m, n = sim.model, sim.n
-    n < s.nsteps || _ended(sim)
-    t = m.t0 + n * m.dt
-    n % s.every == 0 && _record!(sim, t)
-    _euler!(sim.fns[2], sim.u, sim.du, sim.p, t, m.dt)
-    _moved!(sim, m.t0 + (n + 1) * m.dt)
+_step!(sim::Simulation, s::FixedSteps) = _steps!(sim, s, 1)
+
+# k steps of Δt, from inside one function that knows the run's types (sim.p
+# can change type when a parameter is set: _fixed_steps! is compiled for each)
+function _steps!(sim::Simulation, s::FixedSteps, k)
+    sim.n + k <= s.nsteps || _ended(sim)
+    k > 0 && _fixed_steps!(sim, s, k, sim.u, sim.du, sim.p, sim.fns[2], sim.fns[3])
+    return nothing
+end
+
+function _fixed_steps!(sim, s, k, u, du, p, rhs!, observe)
+    m, first = sim.model, sim.n
+    for n in first:(first + k - 1)
+        t = m.t0 + n * m.dt
+        if n % s.every == 0
+            push!(sim.times, t)
+            push!(sim.saved, n == first ? _now!(sim) : observe(u, p, t))
+        end
+        _euler!(rhs!, u, du, p, t, m.dt)
+    end
+    sim.n = first + k
+    sim.t = m.t0 + sim.n * m.dt
+    sim.now = nothing
     return nothing
 end
 
@@ -290,7 +306,8 @@ function _finished(sim::Simulation, s::ChangingSteps)
     return !(sim.t + _now(s.dt, now, p) * 1e-5 < _now(s.stop, now, p))
 end
 
-function _solve!(sim::Simulation, s)
+_solve!(sim::Simulation, s::FixedSteps) = _steps!(sim, s, s.nsteps - sim.n)
+function _solve!(sim::Simulation, s::ChangingSteps)
     while !_finished(sim, s)
         _step!(sim, s)
     end
@@ -306,9 +323,7 @@ function _step_for!(sim::Simulation, s::FixedSteps, dt, stop_at_tdt)
         throw(ArgumentError("step!(sim, $dt, true): $dt is not a whole number of steps of Δt = $(m.dt)"))
     sim.n + k > s.nsteps &&
         throw(ArgumentError("step!(sim, $dt) goes to t = $(sim.t + dt), past the run's end, t_final = $(m.tf)"))
-    for _ in 1:k
-        _step!(sim, s)
-    end
+    _steps!(sim, s, k)
 end
 
 # (Δt that changes: stepped while short of t + dt; the end is known only there)
