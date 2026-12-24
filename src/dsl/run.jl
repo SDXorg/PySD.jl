@@ -5,7 +5,8 @@
 
 What `run_model` returns: `res.time`, and the values of every name by name,
 `res[:temperature]` (a vector over the saved times; parameters and constants
-give their value).
+give their value).  [`select_variables`](@ref) and [`select_times`](@ref)
+give results with only some names or times; [`save_results`](@ref) saves them.
 """
 struct Results
     time::Vector{Float64}
@@ -13,11 +14,16 @@ struct Results
     index::Dict{Symbol,Int}
     par::NamedTuple
     model::Model
+    selected::Union{Nothing,Set{Symbol}}  # the names kept by select_variables (nothing: all)
 end
+Results(time, saved, index, par, model) = Results(time, saved, index, par, model, nothing)
+
+# a name the results have: the model's, among those kept
+_kept(r::Results, v) = v !== nothing && (r.selected === nothing || v.name in r.selected)
 
 function Base.getindex(r::Results, name::Union{Symbol,AbstractString})
     v = get(r.model.byname, Symbol(name), nothing)
-    v === nothing && throw(KeyError(name))
+    _kept(r, v) || throw(KeyError(name))
     if v.kind in (:parameter, :constant)
         x = getfield(r.par, v.id)
         return isempty(v.dims) ? x : DimArray(x, v.dims)
@@ -25,8 +31,8 @@ function Base.getindex(r::Results, name::Union{Symbol,AbstractString})
     i = r.index[v.name]
     return isempty(v.dims) ? [s[i] for s in r.saved] : [DimArray(s[i], v.dims) for s in r.saved]
 end
-Base.haskey(r::Results, name::Union{Symbol,AbstractString}) = haskey(r.model.byname, Symbol(name))
-Base.keys(r::Results) = [v.name for v in r.model.vars]
+Base.haskey(r::Results, name::Union{Symbol,AbstractString}) = _kept(r, get(r.model.byname, Symbol(name), nothing))
+Base.keys(r::Results) = [v.name for v in r.model.vars if _kept(r, v)]
 
 # what the generated code reads: parameters, captured values, inputs, the
 # time, and the buffers it fills in place (one set per run)
