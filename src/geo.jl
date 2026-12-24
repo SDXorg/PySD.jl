@@ -421,35 +421,121 @@ _cellweights(w::AbstractVector, cell) =
 # results
 
 """
-    region_table(res, names...; every = 1)
+    region_table(results; kwargs...)
+    region_table(results, names...; every = 1)
 
-Variables over a region dimension of a run as a long table, a row per region
-and saved time (one every `every`): a `NamedTuple` of columns `region`
-(the labels as strings), `time`, the names and `geometry` (the regions'
-geometries), a Tables.jl
-table that `DataFrame` takes, and GeoDataFrames writes
-([`save_regions`](@ref)).  A parameter's value is the same at every time.
-Arrays with another dimension than the region give a column per element
-(`land_forest`).
+The results of the names over a region dimension ([`region_dim`](@ref)) as
+a long table with the regions' geometries: [`results_table`](@ref) (a row
+per name, element and time: the columns `variable`, `element`, a column per
+dimension, `time`, `value`) and a column `geometry`, each row's region's.
+It is a `NamedTuple` of columns, a Tables.jl table that `DataFrame` takes and
+GeoDataFrames writes ([`save_regions`](@ref)).  Choose the names and times
+first, as for any table, and the keywords (`constants`, `element`,
+`dimensions`) go to `results_table`:
+
+```julia
+results |> select_variables([:forest_by_region]) |> select_times(every = 5) |> region_table
+```
+
+Without a choice, the table has every name over a region dimension (the
+names must all be over the same one).  The second form chooses the names
+and the times itself: `region_table(select_times(select_variables(results, names); every))`.
+A name over the region and another dimension has a row per element
+(`element = "west,1"`, and a column of each dimension's labels).  For a
+column per name (a map layer per name), pivot the table, for instance with
+DataFrames' `unstack(df, :variable, :value)`.
+
+```jldoctest
+julia> using PySD, DimensionalData, Unitful
+
+julia> region = region_dim([:north, :south], ["geometry of north", "geometry of south"]);
+
+julia> m = Model(@equations(begin
+           @parameters begin
+               g = 1.0, [unit = u"1/yr"]
+           end
+           @variables begin
+               x(t)[region], [unit = NoUnits]
+           end
+           ∂t(x) ~ g
+           x(t₀) ~ 0
+       end); time = 0:1:1, time_unit = u"yr");
+
+julia> t = region_table(run_model(m));
+
+julia> t.region, t.time, t.value, t.geometry
+(["north", "north", "south", "south"], [0.0, 1.0, 0.0, 1.0], [0.0, 1.0, 0.0, 1.0], ["geometry of north", "geometry of north", "geometry of south", "geometry of south"])
+```
 """
+function region_table(res::Results; kwargs...)
+    get(kwargs, :layout, :long) === :long || throw(ArgumentError("a region table is a long table (layout = :long)"))
+    names, region = _region_names(res)
+    cols = Tables.columntable(results_table(select_variables(res, names); kwargs...))
+    rcol = _region_column(region, keys(cols))
+    labels = collect(String, cols[rcol])
+    geometry_of = Dict(zip(string.(_labels(region)), region_geometry(region)))
+    return merge(cols, NamedTuple{(rcol, :geometry)}((labels, [geometry_of[l] for l in labels])))
+end
+
 function region_table(res::Results, names::Symbol...; every::Integer = 1)
-    isempty(names) && error("which variables? region_table(res, :forest, …)")
-    every >= 1 || error("every must be at least 1")
-    ks = collect(1:every:length(res.time))
-    region = _place_dim(res, names, d -> _metaget(d, _GEOMETRY_KEY) !== nothing, "a region dimension (region_dim)")
-    nr = length(region)
-    cols = Pair{Symbol,Vector{Float64}}[]
-    for n in names
-        vals = res[n]
-        at(k) = vals isa AbstractVector{<:AbstractDimArray} ? vals[k] : vals
-        for (suffix, pick) in _columns_of(at(1), region)
-            push!(cols, Symbol(n, suffix) => reduce(vcat, [Float64.(pick(at(k))) for k in ks]))
-        end
-    end
-    labels = repeat(string.(_labels(region)), length(ks))
-    times = repeat(res.time[ks]; inner = nr)
-    geometry = repeat(region_geometry(region), length(ks))
-    return (; Symbol(_dname(region)) => labels, :time => times, cols..., :geometry => geometry)
+    _place_dim(res, names, _isregion, "a region dimension (region_dim)")
+    return region_table(select_times(select_variables(res, collect(names)); every))
+end
+
+_isregion(@nospecialize(d)) = _metaget(d, _GEOMETRY_KEY) !== nothing
+
+# the results' names over a region dimension, and that dimension
+function _region_names(res::Results)
+    names = [n for n in _tabular_names(res) if any(_isregion, res.model.byname[n].dims)]
+    isempty(names) && error("none of the results' names is over a region dimension (made with region_dim)")
+    return names, _place_dim(res, names, _isregion, "a region dimension (region_dim)")
+end
+
+# the region's column in results_table (prefixed when it is named as another column)
+function _region_column(@nospecialize(region), columns)
+    n = Symbol(_dname(region))
+    n in (:variable, :element, :time, :value) && (n = Symbol("dim_", n))
+    n in columns || error("the table has no column of the regions `$n` (dimensions = false?)")
+    return n
+end
+
+"""
+    save_regions(path, results, names...; every = 1, kwargs...) -> path
+
+Write the names over a region dimension, with the regions' geometries and
+CRS, to a vector file (GeoPackage `.gpkg`, GeoJSON `.geojson`, shapefile
+`.shp`): the long [`region_table`](@ref), written by GeoDataFrames (load it
+first, `using GeoDataFrames`).  Without names, every name over a region
+dimension.  It is [`save_results`](@ref) for these formats:
+
+```julia
+save_regions("regions.gpkg", res, :forest_by_region; every = 5)
+res |> select_variables([:forest_by_region]) |> select_times(every = 5) |> save_results("regions.gpkg")
+PySD.write_table("regions.gpkg", region_table(res); crs = region_crs(region))   # the same, step by step
+```
+
+The keywords go to [`results_table`](@ref) (`constants`, `element`,
+`dimensions`) and the rest to `GeoDataFrames.write`.
+"""
+function save_regions(path::AbstractString, res::Results, names::Symbol...; every::Integer = 1, kwargs...)
+    f = file_format(path)
+    f in _VECTOR_FORMATS ||
+        throw(ArgumentError("save_regions writes vector files (.gpkg, .geojson, .shp), not \"$path\": use save_results"))
+    isempty(names) || _place_dim(res, names, _isregion, "a region dimension (region_dim)")
+    r = isempty(names) ? res : select_variables(res, collect(names))
+    return save_results(select_times(r; every), path, FileFormat(f); kwargs...)
+end
+
+const _VECTOR_FORMATS = (:gpkg, :geojson, :shp)
+
+# a vector file: the region table, with the regions' CRS
+function save_results(r::Results, path::AbstractString, f::Union{FileFormat{:gpkg},FileFormat{:geojson},FileFormat{:shp}};
+                      kwargs...)
+    table_kw = (k => v for (k, v) in kwargs if k in _TABLE_KEYWORDS)
+    writer_kw = (k => v for (k, v) in kwargs if !(k in _TABLE_KEYWORDS))
+    _, region = _region_names(r)
+    write_table(f, path, region_table(r; table_kw...); crs = region_crs(region), writer_kw...)
+    return path
 end
 
 # the dimension of places the variables share
@@ -464,19 +550,6 @@ function _place_dim(res, names, isplace, what)
             (_samedim(found, ds[k]) || error("`$n` is over another place than the other names"))
     end
     return found
-end
-
-# a column per element of the dimensions other than the place: suffix => the values over the place
-function _columns_of(x::AbstractDimArray, place)
-    rest = Tuple(d for d in DimensionalData.dims(x) if _dname(d) !== _dname(place))
-    isempty(rest) && return ["" => (a -> vec(parent(_align(a, (place,)))))]
-    out = Pair{String,Any}[]
-    for I in CartesianIndices(map(length, rest))
-        sels = Tuple(DimensionalData.rebuild(rest[i], I[i]) for i in eachindex(rest))
-        suffix = join(("_" * string(_labels(rest[i])[I[i]]) for i in eachindex(rest)))
-        push!(out, suffix => (a -> vec(parent(a[sels...]))))
-    end
-    return out
 end
 
 # ---------------------------------------------------------------------------
@@ -651,27 +724,47 @@ Needs Rasters.jl.
 function region_coverage end
 
 """
-    result_raster(res, name; every = 1)
+    result_raster(results, name; every = 1)
 
-A variable over a `cell` dimension of a run as a `Raster` on the grid, with
-its CRS and a time dimension `Ti` (one slice every `every` saved times); a
-parameter gives one without `Ti`.  Other dimensions stay.  It composes
-[`grid_array`](@ref) and `Raster`.
+A name over a `cell` dimension (or over the raster's X and Y) as a `Raster`
+on the grid, with its CRS and a time dimension `Ti` last; a parameter gives
+one without `Ti`.  Other dimensions stay.  It is
+`Raster(grid_array(DimArray(select_times(results; every), name)))`: the
+values, the time (with its unit) and the metadata (`units`, `long_name`,
+`description`) are [`DimArray`](@ref DimensionalData.DimArray(::Results, ::Union{Symbol,AbstractString}))`(results, name)`'s,
+which NetCDF and Zarr files keep as attributes.
 
 Needs Rasters.jl.
+
+```julia
+forest_map = result_raster(res, :forest; every = 5)
+forest_map = result_raster(select_times(res; saveat = 10), :forest)      # the same idea, other times
+```
 """
 function result_raster end
 
 """
-    save_rasters(path, res, names...; every = 1)
+    save_rasters(path, results; force = true) -> path
+    save_rasters(path, results, names...; every = 1, force = true) -> path
 
-Write variables over a `cell` dimension of a run to a raster file, one layer
-per name with a time dimension: `Rasters.write(path, RasterStack(result_raster(res, n; every) for n in names))`
-(by the extension of `path`: `.nc` for NetCDF, `.zarr` for Zarr with
-ZarrDatasets.jl loaded).  A variable with more dimensions than `cell` gives
-a layer per element (`land_forest`).  Layers have the declared units.
+Write the names over a `cell` dimension (or over X and Y) to a raster file,
+a layer per name with a time dimension: `Rasters.write(path, RasterStack(…))`
+of their [`result_raster`](@ref)s, in the format of the extension of `path`
+(`.nc` NetCDF, `.zarr` Zarr with ZarrDatasets.jl loaded, `.tif` GeoTIFF for
+a name without time).  Choose the names and times first, as for any file
+([`select_variables`](@ref), [`select_times`](@ref)); the second form does it
+for you.  A name with more dimensions than the cells gives a layer per
+element (`allocated_west`).  Layers have the names' units and descriptions.
+NetCDF files have X/Y coordinates and the grid's CRS as a CF grid mapping
+(a variable `crs` with the WKT, named by each layer's `grid_mapping`), which
+GDAL, QGIS and xarray read; writing the WKT needs ArchGDAL or Proj loaded.
 
 Needs Rasters.jl.
+
+```julia
+save_rasters("forest.nc", res, :forest, :farmland; every = 5)
+res |> select_variables([:forest, :farmland]) |> select_times(every = 5) |> r -> save_rasters("forest.nc", r)
+```
 """
 function save_rasters end
 

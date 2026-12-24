@@ -233,34 +233,56 @@ end
     other = Raster(fill(Int32(1), 6, 4), dims(land); missingval = Int32(0))
     @test sum(run_model(m; inputs = (; landcover = other))[:forest][1]) ≈ 23
 
-    # results as tables, rasters and files
+    # results as tables, rasters and files: the generic export's pieces
     t = region_table(res, :forest_by_region, :clearing; every = 5)
-    @test t.region == ["west", "east", "west", "east", "west", "east"] && t.time == [0, 0, 5, 5, 10, 10]
-    @test t.forest_by_region[1] ≈ 12 && t.forest_by_region[2] == 0
-    @test length(t.geometry) == 6
-    tr = region_table(res, :rate, :in_region)        # a parameter; columns per cell
-    @test length(tr.region) == 22 && tr.rate[1:2] == [0.05, 0.10]
-    @test haskey(tr, :in_region_1)
-    @test_throws "which variables" region_table(res)
-    @test_throws "at least 1" region_table(res, :clearing; every = 0)
+    @test keys(t) == (:variable, :element, :region, :time, :value, :geometry)
+    @test sort(unique(t.variable)) == ["clearing", "forest_by_region"]
+    fr = t.variable .== "forest_by_region"                             # its rows: west's times, east's
+    @test t.region[fr] == ["west", "west", "west", "east", "east", "east"]
+    @test t.time[fr] == [0.0, 5.0, 10.0, 0.0, 5.0, 10.0]
+    @test t.value[fr][1] ≈ 12 && t.value[fr][4] == 0                  # west at 0, east at 0
+    @test t.value[fr][3] ≈ 12 * 0.95^10
+    @test t.geometry[fr][1] === region_geometry(region)[1] && t.geometry[fr][4] === region_geometry(region)[2]
+    # the same as the long results table of the same names and times, with the geometries
+    chosen = res |> select_variables([:forest_by_region, :clearing]) |> select_times(every = 5)
+    long = PySD.Tables.columntable(results_table(chosen))
+    @test region_table(chosen) == t
+    @test t.value == long.value && t.variable == long.variable && t.time == long.time
+    @test region_table(res, :forest_by_region; every = 5) == region_table(select_times(select_variables(res, :forest_by_region); every = 5))
+    tr = region_table(res, :rate, :in_region)        # a parameter, and a name over [region, cell]
+    rate_rows, member_rows = tr.variable .== "rate", tr.variable .== "in_region"
+    @test count(rate_rows) == 22 && tr.value[rate_rows][1:11] == fill(0.05, 11)
+    @test tr.element[member_rows][1] == "west,1" && tr.cell[member_rows][1] == "1" && all(ismissing, tr.cell[rate_rows])
+    @test keys(region_table(chosen; element = false)) == (:variable, :region, :time, :value, :geometry)
+    @test length(region_table(res; constants = :none).value) < length(region_table(res).value)
+    @test Set(region_table(res).variable) == Set(["forest_by_region", "clearing", "rate", "request", "allocated", "in_region"])
+    @test_throws "a long table" region_table(res; layout = :wide)
+    @test_throws "no column of the regions" region_table(chosen; dimensions = false)
+    @test_throws "every is a whole number" region_table(res, :clearing; every = 0)
     @test_throws "isn't over a region dimension" region_table(res, :forest)
     @test_throws KeyError region_table(res, :nope)
+    @test_throws "none of the results' names" region_table(select_variables(res, [:forest]))
 
     r = result_raster(res, :forest; every = 5)
     @test r isa Raster && size(r) == (6, 4, 3)
-    @test dims(r, Ti) == Ti([0.0, 5.0, 10.0])
+    @test collect(dims(r, Ti)) == [0.0, 5.0, 10.0]
     @test parent(r)[:, :, 1] ≈ parent(grid_array(f[1])) nans = true
     @test Rasters.crs(r) !== nothing
+    # its values, time and metadata are DimArray(results, name)'s
+    da = DimArray(select_times(res; every = 5), :forest)
+    @test parent(r)[:, :, 3] ≈ parent(grid_array(da[Ti = 3])) nans = true
+    @test Rasters.metadata(r)["units"] == "ha" && Rasters.metadata(r)["long_name"] == "forest"
+    @test isequal(parent(result_raster(select_times(res; every = 5), :forest)), parent(r))
     @test size(result_raster(res, :area)) == (6, 4)
     @test size(result_raster(res, :allocated)) == (6, 4, 2, 11)
     @test_throws "isn't over raster cells" result_raster(res, :clearing)
-    @test_throws "at least 1" result_raster(res, :forest; every = 0)
+    @test_throws "every is a whole number" result_raster(res, :forest; every = 0)
     @test_throws KeyError result_raster(res, :nope)
 
     nc = joinpath(dir, "out.nc")
     @test save_rasters(nc, res, :forest, :farmland; every = 2) == nc
     back = RasterStack(nc; lazy = false)
-    @test keys(back) == (:forest, :farmland)
+    @test Set(keys(back)) == Set([:forest, :farmland])
     @test size(back.forest) == (6, 4, 6)
     @test collect(dims(back, Ti)) == [0.0, 2.0, 4.0, 6.0, 8.0, 10.0]
     @test isapprox(replace(Array(back.forest[Ti = At(10.0)]), missing => NaN), parent(grid_array(f[end])); nans = true)
@@ -269,6 +291,8 @@ end
     save_rasters(all_nc, res)                         # every name on the grid; [region, cell] by region
     allback = RasterStack(all_nc; lazy = false)
     @test :allocated_west in keys(allback) && :area in keys(allback)
+    @test_throws "isn't over raster cells" save_rasters(joinpath(dir, "x.nc"), res, :clearing)
+    @test_throws KeyError save_rasters(joinpath(dir, "x.nc"), res, :nope)
     @test_throws "no variable of the run" save_rasters(joinpath(dir, "x.nc"),
                                                        run_model(Model(@equations(begin
         @variables begin
@@ -277,14 +301,36 @@ end
         x ~ 1
     end); time = 0:1:1, time_unit = u"yr")))
 
+    # vector files: save_regions, save_results and write_table give the same file
     out = joinpath(dir, "regions_out.gpkg")
     @test save_regions(out, res, :forest_by_region, :clearing; every = 5) == out
     df = GeoDataFrames.read(out)
-    @test size(df, 1) == 6
-    @test df.forest_by_region[1] ≈ 12
+    @test size(df, 1) == 12
+    @test df.value ≈ t.value && df.variable == t.variable && df.region == t.region
+    @test GeoDataFrames.metadata(df, "crs", nothing) !== nothing || GeoDataFrames.crs(df) !== nothing
+    out2 = joinpath(dir, "regions_out2.gpkg")
+    @test save_results(chosen, out2) == out2
+    out3 = joinpath(dir, "regions_out3.gpkg")
+    PySD.write_table(out3, region_table(chosen); crs = region_crs(region))
+    for o in (out2, out3)
+        d2 = GeoDataFrames.read(o)
+        @test d2.value == df.value && d2.variable == df.variable && d2.time == df.time
+        @test GI.coordinates(d2.geometry[1]) == GI.coordinates(df.geometry[1])
+    end
+    @test size(GeoDataFrames.read(save_results(res, joinpath(dir, "v.gpkg"); variables = [:clearing], every = 5)), 1) == 6
     geojson = joinpath(dir, "regions_out.geojson")
     save_regions(geojson, res, :clearing)
     @test size(GeoDataFrames.read(geojson), 1) == 22
+    shp = joinpath(dir, "regions_out.shp")
+    save_regions(shp, res, :clearing; every = 10, element = false)
+    @test size(GeoDataFrames.read(shp), 1) == 4
+    @test size(GeoDataFrames.read(save_regions(joinpath(dir, "all.gpkg"), res; constants = :none)), 1) ==
+          length(region_table(res; constants = :none).value)
+    @test PySD.file_format("a.gpkg") === :gpkg && PySD.file_format("a.geojson") === :geojson &&
+          PySD.file_format("a.shp") === :shp
+    @test_throws "writes vector files" save_regions(joinpath(dir, "r.nc"), res)
+    @test_throws "isn't over a region dimension" save_regions(joinpath(dir, "r.gpkg"), res, :forest)
+    @test_throws "none of the results' names" save_results(select_variables(res, [:forest]), joinpath(dir, "r.gpkg"))
 end
 
 @testset "a 2-D grid of X and Y as dimensions" begin

@@ -104,30 +104,19 @@ end
 
 _onplace(@nospecialize(d)) = cell_grid(d) !== nothing || d isa XDim || d isa YDim
 
-# the declared unit as CF writes it ("1" for none)
-function _units(res::Results, name::Symbol)
-    u = PySD._declared_unit(res.model.byname[name])
-    return u == Unitful.NoUnits ? "1" : string(u)
-end
-
+# a name's values as DimArray(results, name), its cells on the grid, the time last
 function PySD.result_raster(res::Results, name::Symbol; every::Integer = 1)
-    every >= 1 || error("every must be at least 1")
     haskey(res, name) || throw(KeyError(name))
     v = res.model.byname[name]
     any(_onplace, v.dims) || error("`$name` isn't over raster cells: it's over $(_dimstr(v.dims))")
-    vals = res[name]
+    a = DimArray(select_times(res; every), name)           # units, long_name, … in its metadata
+    md = DimensionalData.metadata(a)
+    g = any(d -> cell_grid(d) !== nothing, DimensionalData.dims(a)) ? grid_array(a) : a
+    order = (Tuple(d for d in DimensionalData.dims(g) if !(d isa Ti))..., Tuple(d for d in DimensionalData.dims(g) if d isa Ti)...)
+    g = permutedims(g, order)
     # (Rasters writes a layer's metadata as NetCDF/Zarr attributes when it's of a CDM source)
-    meta = DimensionalData.Metadata{Rasters.CDMsource}(Dict{String,Any}("units" => _units(res, name)))
-    ongrid(x) = any(d -> cell_grid(d) !== nothing, DimensionalData.dims(x)) ? grid_array(x) : x
-    if vals isa AbstractDimArray                                   # a parameter: no time
-        a = ongrid(vals)
-        return Raster(parent(a), DimensionalData.dims(a); missingval = NaN, name, metadata = meta)
-    end
-    ks = 1:every:length(res.time)
-    slices = [ongrid(vals[k]) for k in ks]
-    data = stack(parent.(slices))
-    return Raster(data, (DimensionalData.dims(first(slices))..., Ti(res.time[ks])); missingval = NaN, name,
-                  metadata = meta)
+    return Raster(parent(g), DimensionalData.dims(g); missingval = NaN, name,
+                  metadata = DimensionalData.Metadata{Rasters.CDMsource}(md))
 end
 
 # a layer per element of the dimensions other than the place and the time
@@ -143,11 +132,10 @@ function _layers(r::AbstractRaster, name::Symbol)
     return out
 end
 
-function PySD.save_rasters(path::AbstractString, res::Results, names::Symbol...; every::Integer = 1,
-                           force::Bool = true)
-    names = isempty(names) ? Tuple(v.name for v in res.model.vars if any(_onplace, v.dims)) : names
+function PySD.save_rasters(path::AbstractString, res::Results; force::Bool = true)
+    names = [n for n in PySD._tabular_names(res) if any(_onplace, res.model.byname[n].dims)]
     isempty(names) && error("no variable of the run is over raster cells")
-    layers = reduce(vcat, [_layers(PySD.result_raster(res, n; every), n) for n in names])
+    layers = reduce(vcat, [_layers(PySD.result_raster(res, n), n) for n in names])
     st = RasterStack((; (first(l) => Raster(copy(last(l))) for l in layers)...))
     write(path, st; force, verbose = false)        # (no-data cells read back as missing)
     return path
