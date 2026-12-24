@@ -4,6 +4,23 @@ What changes in each version, newest first.  Each version's
 [release](https://github.com/SDXorg/PySD.jl/releases) has the full notes
 and the tests run before it.
 
+## Unreleased
+
+### Added
+
+- **Saving results** ([Saving results](https://sdxorg.github.io/PySD.jl/dev/saving/)):
+  `save_results(r, "run.nc")`, `"run.parquet"` (with Parquet2 loaded) or
+  `"run.csv"` (with CSV loaded), the format from the file's extension.  It
+  chains small functions that each work on their own:
+  `select_variables` and `select_times` (results in, results out, the values
+  shared), `results_table` (a long Tables.jl table, a row per name, element
+  and time, with a column per dimension; or the wide one), `DimArray(r, name)`
+  and `dimarrays(r)` (a name's values over time and its dimensions, with its
+  unit and description), and the writers `PySD.write_table` (any Tables.jl
+  table) and `PySD.write_netcdf` (any DimArrays, CF conventions).
+- Parquet and CSV are package extensions (`PySDParquet2Ext`, `PySDCSVExt`):
+  PySD.jl loads neither package itself.
+
 ## 0.14.1 (2026-12-02)
 
 ### Changed
