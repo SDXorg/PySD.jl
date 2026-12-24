@@ -414,7 +414,11 @@ end
 
 @testset "hints when a package isn't loaded" begin
     @test occursin("using Rasters", PySD._geo_hint(on_grid, (), _ -> false))
-    @test occursin("using GeoDataFrames", PySD._geo_hint(save_regions, (), _ -> false))
+    @test occursin("using GeometryOps", PySD._geo_hint(region_adjacency, (), _ -> false))
+    @test occursin("NearestNeighbors", PySD._geo_hint(distance_to, (Dim{:cell}, DimArray), _ -> false))
+    @test occursin("GeometryOps", PySD._geo_hint(distance_to, (Dim{:cell}, Vector{Any}), _ -> false))
+    @test PySD._geo_hint(distance_to, (Dim{:cell}, Vector{Any}), _ -> true) === nothing
+    @test PySD._geo_hint(distance_to, (Dim{:cell}, DimArray), _ -> true) === nothing
     @test PySD._geo_hint(on_grid, (), _ -> true) === nothing
     @test occursin("GeoDataFrames", PySD._geo_hint(region_dim, (String, Symbol), _ -> false))
     @test occursin("GeoInterface", PySD._geo_hint(region_dim, (Int, Symbol), _ -> false))

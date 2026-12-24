@@ -70,6 +70,42 @@ CellGrid(3 of 2×2 cells)
 cell_grid(@nospecialize(d::DimensionalData.Dimension)) = _metaget(d, _GRID_KEY)
 
 """
+    cell_centres(cell)
+
+The centre of each cell of a `cell` dimension ([`grid_cells`](@ref)), in the
+coordinates of the grid's CRS: an array over `cell` of `(x, y)` tuples,
+which GeoInterface.jl takes as points (`GeometryOps.distance(p, road)`).
+For lookups of intervals (a `Raster`'s), the middle of each interval; for
+points, the labels.
+
+```jldoctest
+julia> using PySD, DimensionalData
+
+julia> cell = grid_cells(DimArray([1.0 NaN; 2.0 3.0], (X(0.0:10.0:10.0), Y(0.0:10.0:10.0))));
+
+julia> parent(cell_centres(cell))
+3-element Vector{Tuple{Float64, Float64}}:
+ (0.0, 0.0)
+ (10.0, 0.0)
+ (10.0, 10.0)
+```
+"""
+function cell_centres(@nospecialize(cell::DimensionalData.Dimension))
+    g = cell_grid(cell)
+    g === nothing && error("`$(_dname(cell))` isn't a dimension of raster cells: make it with grid_cells")
+    xs, ys = map(_centre_coordinates, g.dims)
+    return DimArray([(xs[I[1]], ys[I[2]]) for I in g.index], (cell,))
+end
+
+function _centre_coordinates(@nospecialize(d))
+    l = DimensionalData.lookup(d)
+    if l isa DimensionalData.Lookups.AbstractSampled && DimensionalData.Lookups.sampling(l) isa DimensionalData.Lookups.Intervals
+        return [(Float64(a) + Float64(b)) / 2 for (a, b) in DimensionalData.Lookups.intervalbounds(l)]
+    end
+    return Float64.(collect(l))
+end
+
+"""
     region_dim(labels, geometry; name = :region, crs = nothing, attributes = nothing)
     region_dim(table, column; name = :region)
     region_dim(path, column; name = :region, layer = nothing)
@@ -796,28 +832,88 @@ res |> select_variables([:forest, :farmland]) |> select_times(every = 5) |> r ->
 function save_rasters end
 
 """
-    save_regions(path, res, names...; every = 1)
+    distance_to(cell, features)
 
-Write variables over a region dimension of a run, with the regions'
-geometries and CRS, to a vector file (GeoPackage `.gpkg`, GeoJSON, … by the
-extension of `path`): `GeoDataFrames.write(path, region_table(res, names...; every); crs)`.
+The distance from the centre of each cell ([`cell_centres`](@ref)) to the
+nearest of `features`, an array over `cell` in the units of the CRS (metres
+for most projected grids).  Two kinds of features:
 
-Needs GeoDataFrames.jl.
+- **cells of a class**: `features` is an array over `cell`, a cell is a
+  feature where it is `true` (or not 0): the distance to the nearest forest
+  cell, to the forest edge, to a town's cells.  A k-d tree of the features'
+  centres (`NearestNeighbors.KDTree`, `nn`): fast for any number of cells.
+  Needs NearestNeighbors.jl.
+- **vector features**: a GeoInterface.jl geometry or a vector of them (roads,
+  rivers, towns as points or polygons), in the grid's CRS:
+  `minimum(GeometryOps.distance(centre, g) for g in features)`, exact, in
+  time proportional to cells × vertices.  For a large network, rasterize it
+  first and measure the distance to its cells:
+  `distance_to(cell, cell_values(Rasters.boolmask(Rasters.rasterize(last, roads; to = landcover, fill = 1)), cell))`.
+  Needs GeometryOps.jl (loaded by GeoDataFrames).
+
+A cell that is a feature, or that a geometry covers, is at distance 0.  The
+distance is computed once, as a parameter: `dist_road[cell] = distance_to(cell, roads)`.
+For a distance to a class that changes during the run, use a neighbourhood
+in the equations instead (cells next to the class, [`cell_neighbours`](@ref)).
+
+```julia
+using NearestNeighbors
+dist_forest = distance_to(cell, cell_values(landcover .== 1, cell))
+using GeometryOps
+dist_road = distance_to(cell, GeoDataFrames.read("roads.gpkg").geometry)
+```
 """
-function save_regions end
+function distance_to end
+
+"""
+    region_adjacency(region; rule = :queen, from = :region_from)
+
+Which regions share a border, a sparse symmetric 0/1 matrix over
+`[region, region_from]` (spatial weights): `:queen` when their boundaries
+meet at a point or more (`GeometryOps.touches`), `:rook` when they share a
+line (`GeometryOps.relate(a, b, "F***1****")`).  A region isn't its own
+neighbour; one with no neighbour (an island) has a row of zeros.  Regions
+whose bounding boxes don't meet aren't compared.
+
+The spatial lag of a value over the regions is a matrix product:
+`W * set(x, :region => :region_from)`, the sum over the neighbours, and with
+`aggregation_matrix(W)` (each row divided by its sum: row-standardised
+weights) their mean.
+
+Needs GeometryOps.jl (loaded by GeoDataFrames).
+
+```julia
+using GeometryOps
+W = region_adjacency(region)                    # queen
+region_from = dims(W, 2)
+@parameters begin
+    neighbours_mean[region, region_from] = aggregation_matrix(W), [unit = NoUnits]
+end
+lag ~ neighbours_mean * set(price, :region => :region_from)
+```
+"""
+function region_adjacency end
 
 # which package a function's methods come with
 const _GEO_EXTENSIONS = Dict{Any,Tuple{Symbol,String}}(
     on_grid => (:PySDRastersExt, "Rasters"), cell_area => (:PySDRastersExt, "Rasters"),
     zonal_values => (:PySDRastersExt, "Rasters"), region_membership => (:PySDRastersExt, "Rasters"),
     region_coverage => (:PySDRastersExt, "Rasters"), result_raster => (:PySDRastersExt, "Rasters"),
-    save_rasters => (:PySDRastersExt, "Rasters"), save_regions => (:PySDGeoDataFramesExt, "GeoDataFrames"))
+    save_rasters => (:PySDRastersExt, "Rasters"), region_adjacency => (:PySDGeometryOpsExt, "GeometryOps"))
 
 # the hint a MethodError of one of them shows when its package isn't loaded
 function _geo_hint(f, argtypes, loaded = name -> Base.get_extension(@__MODULE__, name) !== nothing)
     if haskey(_GEO_EXTENSIONS, f)
         ext, pkg = _GEO_EXTENSIONS[f]
         loaded(ext) || return "\n`$(nameof(f))` needs $pkg.jl: load it first, `using $pkg`."
+    elseif f === distance_to && length(argtypes) == 2
+        if argtypes[2] <: AbstractDimArray
+            loaded(:PySDNearestNeighborsExt) ||
+                return "\nThe distance to cells of a class needs NearestNeighbors.jl: load it first, `using NearestNeighbors`."
+        else
+            loaded(:PySDGeometryOpsExt) ||
+                return "\nThe distance to geometries needs GeometryOps.jl: load it first, `using GeometryOps`."
+        end
     elseif f === region_dim && length(argtypes) == 2 && !(argtypes[2] <: AbstractVector)
         if argtypes[1] <: AbstractString
             loaded(:PySDGeoDataFramesExt) || return "\nTo read a vector file, load GeoDataFrames.jl first, `using GeoDataFrames`."

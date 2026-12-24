@@ -50,9 +50,10 @@ Base.getindex(s::FakeSol, i::Int, ::Colon) = [u[i] for u in s.u]
     # dependencies, and so the weak dependencies the tests load (which PySD by
     # itself doesn't, now that Symbolics, which loaded SciMLBase and Latexify,
     # is one of them)
-    Aqua.test_all(PySD; stale_deps = (; ignore = [:Agents, :Aqua, :CSV, :ForwardDiff, :Latexify, :Measurements,
-                                                  :OrdinaryDiffEqLowOrderRK, :Parquet2, :SciMLBase, :Statistics, :Symbolics,
-                                                  :ArchGDAL, :GeoDataFrames, :GeoInterface, :GeoJSON, :Rasters]))
+    Aqua.test_all(PySD; stale_deps = (; ignore = [:Agents, :Aqua, :ForwardDiff, :Measurements, :OrdinaryDiffEqLowOrderRK,
+                                                  :Latexify, :SciMLBase, :Symbolics, :CSV, :Parquet2,
+                                                  :ArchGDAL, :GeoDataFrames, :GeoInterface, :GeoJSON,
+                                                  :Rasters, :Statistics, :GeometryOps, :NearestNeighbors]))
 end
 
 @testset "check_compat" begin

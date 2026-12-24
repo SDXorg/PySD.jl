@@ -99,7 +99,7 @@ export region_dim, region_geometry, region_crs, region_attribute,
        aggregation_matrix, disaggregation_matrix, region_table, check_area, AreaCheck,
        on_grid, cell_area, zonal_values, region_membership, region_coverage,
        result_raster, save_rasters, save_regions,
-       focal_matrix, cell_neighbours, shift_matrix
+       focal_matrix, cell_neighbours, shift_matrix, cell_centres, distance_to, region_adjacency
 
 include("libm.jl")
 include("pythonmath.jl")
