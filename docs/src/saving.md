@@ -27,7 +27,7 @@ you forget, `save_results` tells you which package to load.
 | Format | Good for | Size of a large model's run |
 |:-------|:---------|:----------------------------|
 | NetCDF (`.nc`) | Arrays with their dimensions: xarray, R, Panoply, maps; reading one variable fast | small (compressed) |
-| Parquet (`.parquet`) | Tables: DataFrames, DuckDB, pandas/polars, R's `arrow`; filtering by name, region, time | small (with `compression_codec = :zstd`) |
+| Parquet (`.parquet`) | Tables: DataFrames, DuckDB, pandas/polars, R's `arrow`; filtering by name, region, time | small (zstd compression by default) |
 | CSV (`.csv`) | Spreadsheets and quick looks at a few names | large: choose names and times first |
 
 As an example, take a run of a model with 40 000 array elements and 101
@@ -129,7 +129,7 @@ Keywords that `save_results` doesn't know go to the writer. For example,
 `CSV.write`:
 
 ```julia
-save_results(r, "run.parquet"; compression_codec = :zstd)
+save_results(r, "run.parquet"; compression_codec = :snappy)   # zstd is the default
 save_results(r, "run.tsv"; format = :csv, delim = '\t')
 ```
 
