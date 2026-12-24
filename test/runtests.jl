@@ -50,7 +50,9 @@ Base.getindex(s::FakeSol, i::Int, ::Colon) = [u[i] for u in s.u]
     # dependencies, and so the weak dependencies the tests load (which PySD by
     # itself doesn't, now that Symbolics, which loaded SciMLBase and Latexify,
     # is one of them)
-    Aqua.test_all(PySD; stale_deps = (; ignore = [:Agents, :Aqua, :CSV, :ForwardDiff, :Latexify, :Measurements, :OrdinaryDiffEqLowOrderRK, :Parquet2, :SciMLBase, :Statistics, :Symbolics]))
+    Aqua.test_all(PySD; stale_deps = (; ignore = [:Agents, :Aqua, :CSV, :ForwardDiff, :Latexify, :Measurements,
+                                                  :OrdinaryDiffEqLowOrderRK, :Parquet2, :SciMLBase, :Statistics, :Symbolics,
+                                                  :ArchGDAL, :GeoDataFrames, :GeoInterface, :GeoJSON, :Rasters]))
 end
 
 @testset "check_compat" begin
@@ -461,6 +463,7 @@ include("test_ticks.jl")
 include("test_stepping.jl")
 include("test_agents.jl")
 include("test_hybrid_example.jl")
+include("test_geo.jl")
 
 @testset "out of the domain: NaN, as numpy" begin
     @test PythonMath.log(1.0) == 0.0 && isnan(PythonMath.log(-1.0))
@@ -529,10 +532,14 @@ end
            pysd_random_0_1, pysd_random_uniform, pysd_random_normal, pysd_random_exponential,
            pysd_vector_rank, pysd_vector_sort_order, pysd_vector_reorder,
            pysd_fixed_delay, pysd_sampled, pysd_tick_time,
-           pysd_tick_uniform, pysd_tick_normal, pysd_tick_exponential]
+           pysd_tick_uniform, pysd_tick_normal, pysd_tick_exponential,
+           # the spatial functions the geo extensions add methods to
+           region_dim, grid_cells, on_grid, cell_area, zonal_values, region_membership, region_coverage,
+           result_raster, save_rasters, save_regions]
     # (registering a function adds methods of Symbolics' functions for its type)
     own = [own; [typeof(f) for f in own if f isa Function]]
-    for name in (:PySDSciMLBaseExt, :PySDLatexifyExt, :PySDSymbolicsExt, :PySDParquet2Ext, :PySDCSVExt)
+    for name in (:PySDSciMLBaseExt, :PySDLatexifyExt, :PySDSymbolicsExt, :PySDParquet2Ext, :PySDCSVExt,
+                 :PySDGeoInterfaceExt, :PySDRastersExt, :PySDGeoDataFramesExt)
         ext = Base.get_extension(PySD, name)
         @test ext !== nothing
         ext === nothing || Aqua.test_piracies(ext; treat_as_own = own)
