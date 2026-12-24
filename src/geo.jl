@@ -283,11 +283,16 @@ end
 
 """
     grid_array(x; missingval = NaN)
+    grid_array(x, cell; missingval = NaN)
 
 An array over a `cell` dimension back on the grid's X and Y, a DimArray:
 the cells that aren't in the dimension are `missingval`; the other
 dimensions of `x` stay.  With Rasters.jl, `Raster(grid_array(x))` is a raster
 with the grid's CRS, and [`result_raster`](@ref) does it for results.
+
+The grid is in the `cell` dimension's metadata.  Arithmetic on DimArrays
+(`x .* 2`, `forest ./ area`) gives an array whose dimensions have lost it:
+give the cells then, `grid_array(forest ./ area, cell)`.
 
 ```jldoctest
 julia> using PySD, DimensionalData
@@ -302,7 +307,8 @@ julia> parent(grid_array(DimArray([10.0, 20.0, 30.0], (cell,))))
 """
 function grid_array(x::AbstractDimArray; missingval = NaN)
     k = findfirst(d -> cell_grid(d) !== nothing, DimensionalData.dims(x))
-    k === nothing && error("no dimension of raster cells in $(_dimstr(DimensionalData.dims(x)))")
+    k === nothing && error("no dimension of raster cells in $(_dimstr(DimensionalData.dims(x))) (if it lost " *
+                           "its grid in arithmetic, give the cells: grid_array(x, cell))")
     cell = DimensionalData.dims(x)[k]
     g = cell_grid(cell)
     rest = Tuple(d for (i, d) in enumerate(DimensionalData.dims(x)) if i != k)
@@ -312,6 +318,15 @@ function grid_array(x::AbstractDimArray; missingval = NaN)
     lin = LinearIndices(map(length, g.dims))[g.index]
     reshape(out, prod(map(length, g.dims)), :)[lin, :] .= reshape(a, length(lin), :)
     return DimArray(out, (g.dims..., rest...))
+end
+
+function grid_array(x::AbstractDimArray, @nospecialize(cell::DimensionalData.Dimension); missingval = NaN)
+    cell_grid(cell) === nothing && error("`$(_dname(cell))` isn't a dimension of raster cells: make it with grid_cells")
+    ds = DimensionalData.dims(x)
+    k = findfirst(d -> _dname(d) === _dname(cell), ds)
+    k === nothing && error("no dimension `$(_dname(cell))` in $(_dimstr(ds))")
+    _labels(ds[k]) == _labels(cell) || error("`$(_dname(cell))` of the array isn't the cells given")
+    return grid_array(DimArray(parent(x), Base.setindex(ds, cell, k)); missingval)
 end
 
 """

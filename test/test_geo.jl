@@ -111,6 +111,15 @@ end
     @test_throws "isn't on the grid" cell_values(DimArray(ones(6), (Dim{:a}(1:6),)), cell)
     @test_throws "isn't the grid's" cell_values(DimArray(ones(6, 4), (X(1:6), Y(1:4))), cell)
     @test_throws "no dimension of raster cells" grid_array(DimArray(ones(2), (Dim{:a}(1:2),)))
+    # arithmetic drops the grid from the dimension's metadata: give the cells
+    doubled = forest .* 2
+    @test_throws "grid_array(x, cell)" grid_array(doubled)
+    @test isequal(parent(grid_array(doubled, cell)), 2 .* parent(grid_array(forest)))
+    @test parent(grid_array(doubled, cell; missingval = -1.0))[6, 4] == -1.0
+    @test size(grid_array(both .+ 0, cell)) == (6, 4, 2)
+    @test_throws "isn't a dimension of raster cells" grid_array(doubled, Dim{:cell}(1:23))
+    @test_throws "no dimension `c`" grid_array(doubled, grid_cells(land; name = :c))
+    @test_throws "isn't the cells given" grid_array(DimArray(ones(3), (Dim{:cell}(1:3),)), cell)
 end
 
 @testset "on the grid: resampling, areas" begin
