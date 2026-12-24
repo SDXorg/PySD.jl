@@ -93,7 +93,7 @@ julia> using PySD, DimensionalData
 
 julia> region = region_dim(["north", "south"], [nothing, nothing]; attributes = (; pop = [10, 20]));
 
-julia> collect(region)
+julia> parent(lookup(region))
 2-element Vector{Symbol}:
  :north
  :south
