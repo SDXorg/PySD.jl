@@ -19,6 +19,8 @@ function geo_landcover()
     return Raster(a, (geo_xs(), geo_ys()); missingval = Int32(0))
 end
 
+PySDRastersExt_wkt(x) = Base.get_extension(PySD, :PySDRastersExt)._wkt(x)
+
 @testset "spatial models" begin
 dir = mktempdir()
 tif = joinpath(dir, "landcover.tif")
@@ -287,6 +289,25 @@ end
     @test collect(dims(back, Ti)) == [0.0, 2.0, 4.0, 6.0, 8.0, 10.0]
     @test isapprox(replace(Array(back.forest[Ti = At(10.0)]), missing => NaN), parent(grid_array(f[end])); nans = true)
     @test get(Rasters.metadata(back.forest), "units", nothing) == "ha"
+    # the grid's CRS as a CF grid mapping, as GDAL, QGIS and xarray read it
+    NCDatasets.NCDataset(nc) do ds
+        @test haskey(ds, "crs") && ds["forest"].attrib["grid_mapping"] == "crs" &&
+              ds["farmland"].attrib["grid_mapping"] == "crs"
+        @test ds["crs"].attrib["crs_wkt"] == ds["crs"].attrib["spatial_ref"]
+        @test occursin("3035", ds["crs"].attrib["crs_wkt"])
+    end
+    gdal_crs = ArchGDAL.read("NETCDF:\"$nc\":forest") do ds
+        ArchGDAL.toPROJ4(ArchGDAL.importWKT(ArchGDAL.getproj(ds)))
+    end
+    @test occursin("+proj=laea", gdal_crs)                          # EPSG:3035 is a Lambert equal-area
+    @test PySDRastersExt_wkt(nothing) === nothing && PySDRastersExt_wkt(42) === nothing
+    @test PySDRastersExt_wkt(Rasters.GeoFormatTypes.WellKnownText("WKT")) == "WKT"
+    # the same file from the chosen results
+    nc2 = joinpath(dir, "out2.nc")
+    save_rasters(nc2, res |> select_variables([:forest, :farmland]) |> select_times(every = 2))
+    back2 = RasterStack(nc2; lazy = false)
+    @test keys(back2) == keys(back)
+    @test isequal(Array(back2.forest), Array(back.forest)) && isequal(Array(back2.farmland), Array(back.farmland))
     all_nc = joinpath(dir, "all.nc")
     save_rasters(all_nc, res)                         # every name on the grid; [region, cell] by region
     allback = RasterStack(all_nc; lazy = false)

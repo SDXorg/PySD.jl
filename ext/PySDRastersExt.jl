@@ -138,7 +138,46 @@ function PySD.save_rasters(path::AbstractString, res::Results; force::Bool = tru
     layers = reduce(vcat, [_layers(PySD.result_raster(res, n), n) for n in names])
     st = RasterStack((; (first(l) => Raster(copy(last(l))) for l in layers)...))
     write(path, st; force, verbose = false)        # (no-data cells read back as missing)
+    PySD.file_format(path) === :netcdf && _grid_mapping!(path, map(first, layers), Rasters.crs(st))
     return path
+end
+
+# The grid's CRS as a CF grid mapping, which Rasters' NetCDF writer doesn't
+# write: a variable `crs` with the CRS's WKT (`crs_wkt`, and `spatial_ref` as
+# GDAL writes it) that each layer names (`grid_mapping`).  GDAL, QGIS and
+# xarray (rioxarray) read it.  Without a CRS, or without a package that
+# converts it to WKT (ArchGDAL, Proj), there is nothing to write.
+function _grid_mapping!(path, layers, crs)
+    wkt = _wkt(crs)
+    wkt === nothing && return nothing
+    PySD.NCDatasets.NCDataset(path, "a") do ds
+        haskey(ds, "crs") && return
+        PySD.NCDatasets.defVar(ds, "crs", Int32, (); attrib = ["crs_wkt" => wkt, "spatial_ref" => wkt])
+        for l in layers
+            ds[string(l)].attrib["grid_mapping"] = "crs"
+        end
+    end
+    return nothing
+end
+
+_wkt(::Nothing) = nothing
+_wkt(crs::GeoFormatTypes.WellKnownText) = GeoFormatTypes.val(crs)
+function _wkt(crs)
+    try
+        return GeoFormatTypes.val(convert(GeoFormatTypes.WellKnownText, crs))
+    catch
+        return nothing
+    end
+end
+
+function PySD.save_rasters(path::AbstractString, res::Results, names::Symbol...; every::Integer = 1,
+                           force::Bool = true)
+    for n in names
+        haskey(res, n) || throw(KeyError(n))
+        any(_onplace, res.model.byname[n].dims) || error("`$n` isn't over raster cells")
+    end
+    r = isempty(names) ? res : select_variables(res, collect(names))
+    return PySD.save_rasters(path, select_times(r; every); force)
 end
 
 end
