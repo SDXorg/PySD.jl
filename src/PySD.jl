@@ -91,6 +91,14 @@ export @equations, EquationSet, Model, run_model, Results, StatefulOperator, res
 # Agents.jl's, so the names never clash), for models
 export Simulation, init, step!, solve!, solve, results
 
+# spatial models (src/geo.jl; reading and writing geodata in the extensions
+# for GeoInterface, Rasters and GeoDataFrames)
+export region_dim, region_geometry, region_crs, region_attribute,
+       grid_cells, cell_grid, CellGrid, cell_values, grid_array, time_series,
+       aggregation_matrix, disaggregation_matrix, region_table, check_area, AreaCheck,
+       on_grid, cell_area, zonal_values, region_membership, region_coverage,
+       result_raster, save_rasters, save_regions
+
 include("libm.jl")
 include("pythonmath.jl")
 include("helpers.jl")
@@ -117,8 +125,12 @@ include("dsl/export.jl")
 include("dsl/variables.jl")
 include("dsl/units_check.jl")
 include("dsl/latex.jl")
+include("geo.jl")
 include("precompile.jl")
 
-__init__() = _load_libm()
+function __init__()
+    _load_libm()
+    _register_geo_hints()
+end
 
 end
