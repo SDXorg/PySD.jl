@@ -47,6 +47,24 @@ Models translated for 0.14.0 and 0.14.1 run unchanged: nothing is removed or ren
   package extensions, loaded with Rasters.jl, GeoDataFrames.jl or
   GeoInterface.jl; see the "Spatial models" guide.  Translated models are
   unchanged.
+- **Spatial models** (phase 2): neighbourhoods on the grid as sparse
+  matrices used in equations (`cell_neighbours`, `focal_matrix` with a
+  kernel or a distance decay, `shift_matrix`), distances from cells to the
+  cells of a class (with NearestNeighbors.jl) or to roads, rivers and towns
+  (with GeometryOps.jl) (`distance_to`, `cell_centres`), regions that share
+  a border (`region_adjacency`, queen or rook; the spatial lag is a matrix
+  product), flows between regions as origin-destination matrices
+  (documented), sparse membership matrices for large grids
+  (`region_membership(…; sparse = true)`, `region_coverage(…; sparse = true)`),
+  and several land uses competing for cells (`allocate_land`, CLUE-type,
+  also an operator of the equations).  A sparse matrix parameter stays
+  sparse in a model.
+- The spatial writers build on the generic export: `region_table` is the
+  long `results_table` with the regions' geometries, `save_results(r,
+  "x.gpkg")` (and `.geojson`, `.shp`, with GeoDataFrames loaded) writes it,
+  `save_regions` is that call, and `result_raster` and `save_rasters` take
+  `DimArray(results, name)` and `select_times`; `save_rasters(path,
+  results)` writes the chosen names and times.
 
 ### Changed
 

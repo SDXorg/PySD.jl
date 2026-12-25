@@ -5,6 +5,7 @@ using Documenter, PySD
 using DimensionalData                           # for the docstring of DimArray(::Results, name)
 using OrdinaryDiffEqLowOrderRK, SciMLBase       # loads PySD's SciML extension, for its docstrings
 using Rasters, ArchGDAL, GeoDataFrames           # the spatial extensions, for the spatial guide
+using GeometryOps, NearestNeighbors             # distances and adjacent regions, for the spatial guide
 
 # NEWS.md is the changelog page, as it is in the repository
 cp(joinpath(@__DIR__, "..", "NEWS.md"), joinpath(@__DIR__, "src", "news.md"); force = true)
