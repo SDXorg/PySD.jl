@@ -46,6 +46,19 @@ Results
 SciMLBase.ODEProblem(::Model)
 ```
 
+## Step by step
+
+```@docs
+init(::Model)
+step!(::Simulation)
+solve!(::Simulation)
+solve(::Model)
+Simulation
+results
+Base.getindex(::Simulation, ::Union{Symbol,AbstractString})
+Base.setindex!(::Simulation, ::Any, ::Union{Symbol,AbstractString})
+```
+
 ## Precompiling a model
 
 ```@docs

@@ -4,6 +4,23 @@
 using Documenter, PySD
 using OrdinaryDiffEqLowOrderRK, SciMLBase       # loads PySD's SciML extension, for its docstrings
 
+# the docstrings' examples: a stock drained at a rate k
+DocMeta.setdocmeta!(PySD, :DocTestSetup, quote
+    using PySD
+    m = Model(@equations(begin
+                  @parameters begin
+                      k = 0.5, [unit = u"1/s"]
+                  end
+                  @variables begin
+                      x(t), [unit = u"m"]
+                      outflow(t), [unit = u"m/s"]
+                  end
+                  outflow ~ k * x
+                  ∂t(x) ~ -outflow
+                  x(t₀) ~ 100
+              end); time = 0:0.5:4, time_unit = u"s")
+end; recursive = true)
+
 # NEWS.md is the changelog page, as it is in the repository
 cp(joinpath(@__DIR__, "..", "NEWS.md"), joinpath(@__DIR__, "src", "news.md"); force = true)
 
@@ -25,6 +42,8 @@ makedocs(;
             "Running a model" => "running.md",
             "Solvers and the model's ticks" => "solvers.md",
             "Sensitivity and derivatives" => "sensitivity.md",
+            "Step by step, and coupling with other models" => "stepping.md",
+            "A hybrid model: system dynamics and agents" => "hybrid_example.md",
             "Models as packages" => "packages.md",
             "Exploring a model in the browser" => "explorer.md",
         ],
