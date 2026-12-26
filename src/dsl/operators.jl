@@ -377,16 +377,49 @@ files.
 piecewise_linear(points::Pair...) =
     pysd_build_tab_itp(Float64[last(p) for p in points], Float64[first(p) for p in points], :interpolate)
 
-# Broadcasting in generated code: arrays line up by dimension name.
+# Broadcasting in generated code: arrays line up by dimension name.  The
+# values are broadcast as plain arrays, laid out in the dimensions of the
+# result, which it gets after.  (Each dimension is a type of its own, and so
+# each combination of them: broadcasting the DimArrays would compile the
+# broadcast again for each, minutes for the parameters of a large model; this
+# compiles once per function and number of dimensions.)
 _bc(f, args...) = any(a -> a isa AbstractDimArray, args) ? _bc_dims(f, args...) : f.(args...)
-function _bc_dims(f, args...)
-    arrays = [a for a in args if a isa AbstractDimArray]
-    all(a -> DimensionalData.dims(a) == DimensionalData.dims(arrays[1]), arrays) && return f.(args...)
-    all(a -> a isa AbstractDimArray, args) && return broadcast_dims(f, args...)
-    # numbers among the arrays (broadcast_dims takes only arrays): in the function
-    pos = findall(a -> a isa AbstractDimArray, collect(Any, args))
-    g(xs...) = f(ntuple(i -> (k = findfirst(==(i), pos); k === nothing ? args[i] : xs[k]), length(args))...)
-    return broadcast_dims(g, arrays...)
+function _bc_dims(f, @nospecialize(args...))
+    ds = Any[]
+    for a in args
+        a isa AbstractDimArray || continue
+        for d in _dimvec(DimensionalData.dims(a))
+            k = _findname(_dname(d), ds)
+            if k === nothing
+                push!(ds, d)
+            elseif !_samedim(ds[k], d)
+                throw(DimensionMismatch("dimension `$(_dname(d))` with different elements in one broadcast"))
+            end
+        end
+    end
+    isempty(ds) && return f.(args...)                      # zero-dimensional arrays
+    plain = Any[a isa AbstractDimArray ? _laid_out(a, ds) : a for a in args]
+    return DimArray(_broadcast(f, plain...), Tuple(ds))
+end
+_broadcast(f, xs...) = f.(xs...)
+
+# the values of `a` laid out in the dimensions `ds`, which include its own:
+# permuted to their order, with a dimension of length 1 for each other one
+function _laid_out(@nospecialize(a), ds::Vector{Any})
+    own = _dimvec(DimensionalData.dims(a))
+    pos = Int[]
+    for d in own
+        k = _findname(_dname(d), ds)
+        k === nothing && throw(DimensionMismatch("dimension `$(_dname(d))` is not one of $(_dimstr(ds))"))
+        push!(pos, k)
+    end
+    x = parent(a)
+    issorted(pos) || (x = permutedims(x, sortperm(pos)))
+    sz = ones(Int, length(ds))
+    for (d, k) in zip(own, pos)
+        sz[k] = length(d)
+    end
+    return reshape(x, Tuple(sz))
 end
 
 # --- operators of arrays: the scalar operator, element by element -------------

@@ -70,6 +70,9 @@ Parameters are in both, as in Python PySD's DataFrame (a column at every
 time in the table; without the time in the `DimStack`); lookups and data
 series are functions, in neither.
 
+To save the results to a file (NetCDF, Parquet, CSV), or to get them as a
+long table (a row per name, element and time), see [Saving results](saving.md).
+
 ## Data from other models or from files
 
 A model can take series from outside it, as Vensim's data variables without

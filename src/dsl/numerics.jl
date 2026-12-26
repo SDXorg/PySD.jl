@@ -52,6 +52,6 @@ function _python_once(x)
     x isa Symbol && return get(_PYTHON_FUNCTIONS, x, x)
     _isfn(x, sum_over) && return QuoteNode(_sum_over_python)
     _isfn(x, LinearAlgebra.inv) && return QuoteNode(_inv_python)
-    x isa Expr && return Expr(x.head, map(_python_once, x.args)...)
+    x isa Expr && return Expr(x.head, Any[_python_once(a) for a in x.args]...)
     return x
 end

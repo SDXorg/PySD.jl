@@ -22,6 +22,38 @@ and the tests run before it.
   and agents" show it with Agents.jl.  CommonSolve is a new (small)
   dependency; Agents.jl is not one.
 
+- **Saving results** ([Saving results](https://sdxorg.github.io/PySD.jl/dev/saving/)):
+  `save_results(r, "run.nc")`, `"run.parquet"` (with Parquet2 loaded) or
+  `"run.csv"` (with CSV loaded), the format from the file's extension.  It
+  chains small functions that each work on their own:
+  `select_variables` and `select_times` (results in, results out, the values
+  shared), `results_table` (a long Tables.jl table, a row per name, element
+  and time, with a column per dimension; or the wide one), `DimArray(r, name)`
+  and `dimarrays(r)` (a name's values over time and its dimensions, with its
+  unit and description), and the writers `PySD.write_table` (any Tables.jl
+  table) and `PySD.write_netcdf` (any DimArrays, CF conventions).
+- Parquet and CSV are package extensions (`PySDParquet2Ext`, `PySDCSVExt`):
+  PySD.jl loads neither package itself.
+
+### Changed
+
+- **Faster to build and to run the first time.**  A model of 2,000 names
+  builds in 3.5 s instead of 102 s and runs the first time in 54 s instead of
+  105 s; the teacup builds in 2 s instead of 20 s.  Equations that read alike
+  are compiled once; the code that calls the equations is compiled without
+  LLVM's optimizations; the parameters' code has no closure per name and
+  broadcasts its arrays as plain arrays; a precompile workload (a small model
+  with arrays, operators, lookups and an Excel sheet) compiles what every
+  model needs when PySD.jl is installed.  See the new *Performance* page.
+- **Later runs allocate only for the saved results**: the saved values of a
+  step no longer allocate in proportion to the square of their number (a
+  later run of the 2,000-name model: 4 MB instead of 416 MB, 20 ms instead of
+  160 ms).
+- Results as tables (`Tables.columns`, `DimStack`) no longer compile a
+  DimArray constructor for each combination of dimensions.
+
+Same results to the last digit.
+
 ## 0.14.1 (2026-12-02)
 
 ### Changed
