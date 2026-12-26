@@ -17,6 +17,10 @@ function _model_module(home::Module)
     name = Symbol("#PySD model ", Threads.atomic_add!(_MODELS, 1) + 1)
     code = :(module $name
         import PySD
+        # The code at every step calls an equation after another, thousands
+        # for a large model: LLVM's optimizations would take long over such a
+        # function and gain nothing (the equations, PySD's, are optimized).
+        Base.Experimental.@compiler_options optimize=0
         const _EQUATIONS = Dict{UInt64,Tuple{Tuple,Expr}}()
         __init__() = PySD._register!(_EQUATIONS)        # when a package loads the model
         # Parameters and constants are computed once per run: compiling their
@@ -74,9 +78,26 @@ function _globalrefs(ex)
     _lhs!(x) = x isa Symbol ? push!(locals, x) :
                x isa Expr && x.head in (:tuple, :parameters, :call, :(::), :kw) ? foreach(_lhs!, x.args) : nothing
     bound!(ex)
-    ref(x) = x isa Symbol && !(x in locals) && isdefined(@__MODULE__, x) ? GlobalRef(@__MODULE__, x) :
-             x isa Expr && x.head !== :quote && x.head !== :. ? Expr(x.head, map(ref, x.args)...) :
-             x isa Expr && x.head === :. ? Expr(:., ref(x.args[1]), (a isa QuoteNode ? a : ref(a) for a in x.args[2:end])...) : x
+    # (the arguments collected as Any: `map` would widen its result type at the
+    # first value of another type, and compile that again for each type met,
+    # such as the Val of every equation)
+    function ref(@nospecialize(x))
+        x isa Symbol && !(x in locals) && isdefined(@__MODULE__, x) && return GlobalRef(@__MODULE__, x)
+        x isa Expr || return x
+        x.head === :quote && return x
+        y = Expr(x.head)
+        if x.head === :.
+            push!(y.args, ref(x.args[1]))
+            for a in x.args[2:end]
+                push!(y.args, a isa QuoteNode ? a : ref(a))
+            end
+        else
+            for a in x.args
+                push!(y.args, ref(a))
+            end
+        end
+        return y
+    end
     return ref(ex)
 end
 
@@ -94,7 +115,11 @@ function _assign_once(v::Var, byname, numerics)
     fix(x) = numerics === :python ? _python_once(x) : x
     if length(v.parts) == 1 && isempty(v.parts[1].sels)
         rhs = fix(_lower_once(v.parts[1].rhs, byname))
-        return :($(v.id) = $_named($(QuoteNode(v.name)), () -> $_with_dims($rhs, $(QuoteNode(v.dims)))))
+        return :($(v.id) = try
+                               $_with_dims($rhs, $(QuoteNode(v.dims)))
+                           catch e
+                               $_named_error($(QuoteNode(v.name)), e)
+                           end)
     end
     code = Any[:($(v.id) = $_blank($(QuoteNode(v.dims))))]
     for p in v.parts
@@ -126,19 +151,16 @@ function _params_code(order, env, numerics)
              end)
 end
 
-# errors while computing a parameter or a constant name it
-function _named(name, @nospecialize(f))      # one closure per name: not compiled for each
-    try
-        return f()
-    catch e
-        e isa ErrorException ? error("`$name`: " * e.msg) : rethrow()
-    end
-end
+# errors while computing a parameter or a constant name it.  (A try block,
+# not a closure per name: Julia lowers a function with thousands of closures
+# in time that grows with the square of their number, minutes for a large
+# model.)
+_named_error(name, @nospecialize(e)) = e isa ErrorException ? error("`$name`: " * e.msg) : rethrow()
 
-_plain(x, ::Tuple{}) = x
-_plain(x::AbstractDimArray, dims) = Array(parent(_align(x, dims)))
-_plain(x::AbstractDimArray, ::Tuple{}) = ndims(x) == 0 ? x[] : x
-_plain(x, dims) = x
+_plain(@nospecialize(x), ::Tuple{}) = x
+_plain(@nospecialize(x::AbstractDimArray), @nospecialize(dims)) = Array(parent(_align(x, dims)))
+_plain(@nospecialize(x::AbstractDimArray), ::Tuple{}) = ndims(x) == 0 ? x[] : x
+_plain(@nospecialize(x), @nospecialize(dims)) = x
 
 # --- the code at every step ---------------------------------------------------------
 
@@ -253,9 +275,12 @@ function _rhs_code(vars, ops, statevec, L::Lowering, mode)
     if mode === :observe
         # saved results: copies, in the order of _shown; their dimensions are
         # added when they are read (a DimArray of each type here would compile
-        # the constructor again for every combination of dimensions)
+        # the constructor again for every combination of dimensions).  Filled
+        # one by one: Any[v1, v2, …] with thousands of values allocates in
+        # proportion to the square of their number.
         vals = [isempty(v.dims) ? v.id : :(copy($(v.id))) for v in _shown(vars)]
-        last = :(return Any[$(vals...)])
+        last = Expr(:block, :(saved = Vector{Any}(undef, $(length(vals)))),
+                    (:(saved[$i] = $x) for (i, x) in enumerate(vals))..., :(return saved))
         return _split(units, last, (:u, :p, :t), vars, ops, statevec, :u)
     end
     for v in vars
@@ -297,7 +322,7 @@ end
 # Numbers are returned and passed on; arrays live in the buffers `p.work`.
 
 # the names an expression reads or assigns
-function _symbols!(out, x)
+function _symbols!(out, @nospecialize(x))
     if x isa Symbol
         push!(out, x)
     elseif x isa Expr
@@ -308,7 +333,7 @@ function _symbols!(out, x)
     return out
 end
 
-function _assigned!(out, x)
+function _assigned!(out, @nospecialize(x))
     x isa Expr || return out
     x.head === :(=) && x.args[1] isa Symbol && push!(out, x.args[1])
     foreach(a -> _assigned!(out, a), x.args)
@@ -344,6 +369,7 @@ const _EQUATIONS = Dict{UInt64,Tuple{Tuple,Expr}}()
 const _EQUATIONS_LOCK = ReentrantLock()
 
 function _equation!(args::Tuple, body::Expr)
+    args, body = _canonical(args, body)
     id = hash((args, body))
     lock(_EQUATIONS_LOCK) do
         old = get!(_EQUATIONS, id, (args, body))
@@ -355,6 +381,46 @@ function _equation!(args::Tuple, body::Expr)
     M = _current()
     M === (@__MODULE__) || (M._EQUATIONS[id] = (args, body))   # kept with the model
     return id
+end
+
+# The same equation over other names (`v5 = v4 * v3` for one variable,
+# `v7 = v6 * v3` for another) is one function: its arguments, then the names it
+# assigns, are renamed in order (#1, #2, …), so that Julia compiles it once for
+# all of them (for each combination of the types of their values).  The names
+# of keywords and of the fields of named tuples stay.
+function _canonical(args::Tuple, body::Expr)
+    names = Dict{Symbol,Symbol}()
+    for a in args
+        names[a] = Symbol("#", length(names) + 1)
+    end
+    _locals!(names, body)
+    return Tuple(Symbol[names[a] for a in args]), _rename(body, names)
+end
+
+function _locals!(names, @nospecialize(x))
+    x isa Expr || return names
+    if x.head === :(=) && x.args[1] isa Symbol
+        haskey(names, x.args[1]) || (names[x.args[1]] = Symbol("#", length(names) + 1))
+    end
+    for a in x.args
+        _locals!(names, _haskey(x, a) ? a.args[2] : a)
+    end
+    return names
+end
+
+# `a = …` naming a field: inside a tuple, (a = 1,), or after its semicolon
+_haskey(x::Expr, @nospecialize(a)) = (x.head === :tuple || x.head === :parameters) && a isa Expr && a.head === :(=)
+
+function _rename(@nospecialize(x), names)
+    x isa Symbol && return get(names, x, x)
+    x isa Expr || return x
+    x.head === :quote && return x
+    x.head === :kw && return Expr(:kw, x.args[1], _rename(x.args[2], names))
+    y = Expr(x.head)
+    for a in x.args
+        push!(y.args, _haskey(x, a) ? Expr(:(=), a.args[1], _rename(a.args[2], names)) : _rename(a, names))
+    end
+    return y
 end
 
 _register!(eqs) = lock(() -> merge!(_EQUATIONS, eqs), _EQUATIONS_LOCK)
@@ -371,7 +437,7 @@ end
 
 # p.par.v1, p.work.w3, p.dt…: the fields of `p` an expression reads, each
 # replaced by a name of its own (_p_work_w3)
-function _pfields!(chains, x)
+function _pfields!(chains, @nospecialize(x))
     x isa Expr || return x
     if x.head === :. && x.args[2] isa QuoteNode
         root = x
@@ -523,50 +589,53 @@ end
 
 # --- helpers -----------------------------------------------------------------------
 
-_with_dims(x, ::Tuple{}) = x isa Integer ? float(x) : x
-_with_dims(x, dims::Tuple) = _over(x, dims)
+_with_dims(@nospecialize(x), ::Tuple{}) = x isa Integer ? float(x) : x
+_with_dims(@nospecialize(x), @nospecialize(dims::Tuple)) = _over(x, dims)
 
 # a parameter's value over its dimensions, by what it is (the inputs read from
-# files have _with_dims methods of their own, src/dsl/inputs.jl)
-_over(x::AbstractDimArray, dims) = _align(x, dims)
-_over(x::Number, dims) = DimArray(fill(float(x), map(length, dims)), dims)
-function _over(x::AbstractArray, dims)
+# files have _with_dims methods of their own, src/dsl/inputs.jl).  These, and
+# the helpers after, run once per run (unspecialized: Julia compiles them once,
+# not again for each combination of dimensions, a type of its own)
+_over(@nospecialize(x::AbstractDimArray), @nospecialize(dims)) = _align(x, dims)
+_over(@nospecialize(x::Number), @nospecialize(dims)) = DimArray(fill(float(x), map(length, dims)), dims)
+function _over(@nospecialize(x::AbstractArray), @nospecialize(dims))
     _by_first(x, dims) && return _stack_first([_with_dims(v, Base.tail(dims)) for v in x], dims)
     sz = map(length, dims)
     size(x) == sz || (x isa AbstractVector && length(x) == prod(sz)) ||
         error("values of size $(size(x)) for dimensions of size $sz")
     return _values(reshape(x, sz), dims)
 end
-_over(x, dims) = _over(collect(x), dims)
+_over(@nospecialize(x), @nospecialize(dims)) = _over(collect(x), dims)
 
 # one value per element of the first dimension (a number for all the others,
 # an array, or nested vectors again), not the values one after the other
-_by_first(x::AbstractVector, dims) =
+_by_first(@nospecialize(x::AbstractVector), @nospecialize(dims)) =
     length(dims) > 1 && length(x) == length(first(dims)) &&
     !(eltype(x) <: Number && length(x) == prod(map(length, dims)))
-_by_first(x, dims) = false
+_by_first(@nospecialize(x), @nospecialize(dims)) = false
 
-_stack_first(parts::AbstractVector{<:LookupArray}, dims) =      # lookups written in the model
+# lookups written in the model
+_stack_first(@nospecialize(parts::AbstractVector{<:LookupArray}), @nospecialize(dims)) =
     LookupArray(DimArray(stack([parent(p.series) for p in parts]; dims = 1), dims))
-_stack_first(parts, dims) = DimArray(stack(parent.(parts); dims = 1), dims)
+_stack_first(@nospecialize(parts), @nospecialize(dims)) = DimArray(stack(parent.(parts); dims = 1), dims)
 
 # one lookup written in the model per element: as the lookups read from files
-_values(a::AbstractArray{<:DataInterpolations.AbstractInterpolation}, dims) = LookupArray(DimArray(collect(a), dims))
-_values(a, dims) = DimArray(float.(a), dims)
+_values(@nospecialize(a::AbstractArray{<:DataInterpolations.AbstractInterpolation}), @nospecialize(dims)) = LookupArray(DimArray(collect(a), dims))
+_values(@nospecialize(a), @nospecialize(dims)) = DimArray(float.(a), dims)
 
 # in the order of `dims`, repeated over the dimensions of `dims` it hasn't
-# (a value over [dim1] for a variable over [dim1, dim2], as Vensim does)
-function _align(x::AbstractDimArray, dims)
+# (a value over [dim1] for a variable over [dim1, dim2], as Vensim does); as
+# plain arrays, for the reason of _bc_dims
+function _align(@nospecialize(x::AbstractDimArray), @nospecialize(dims))
     DimensionalData.dims(x) == dims && return x
-    if length(DimensionalData.dims(x)) < length(dims)
-        x = DimensionalData.broadcast_dims((a, _) -> a, x, _blank(dims))
-    end
-    return DimensionalData.dims(x) == dims ? x : permutedims(x, dims)
+    out = similar(parent(x), map(length, dims))
+    out .= _laid_out(x, _dimvec(dims))
+    return DimArray(out, dims)
 end
 
-_blank(dims) = DimArray(zeros(map(length, dims)), dims)
+_blank(@nospecialize(dims)) = DimArray(zeros(map(length, dims)), dims)
 
-function _setpart!(x::AbstractDimArray, val, sels::NamedTuple)
+function _setpart!(@nospecialize(x::AbstractDimArray), @nospecialize(val), @nospecialize(sels::NamedTuple))
     # a part of another number type (a Dual parameter's): the array takes it
     T = promote_type(eltype(x), _numtype(val))
     T === eltype(x) || (x = DimArray(Array{T}(parent(x)), DimensionalData.dims(x)))
