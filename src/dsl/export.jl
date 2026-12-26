@@ -94,16 +94,17 @@ julia> size(x), DimensionalData.metadata(x)["units"]
 ```
 """
 function DimensionalData.DimArray(r::Results, name::Union{Symbol,AbstractString})
-    x = r[name]                                    # (a KeyError for a name not there)
+    haskey(r, name) || throw(KeyError(name))
     v = r.model.byname[Symbol(name)]
     md = _metadata(v)
     if v.kind in (:parameter, :constant)
-        return isempty(v.dims) ? DimArray(fill(x), (); metadata = md) :
-                                 DimArray(parent(x), v.dims; metadata = md)
+        x = getfield(r.par, v.id)
+        return isempty(v.dims) ? DimArray(fill(x), (); metadata = md) : DimArray(x, v.dims; metadata = md)
     end
     ti = _time_dim(r)
+    x = _saved_values(r, v)                        # the plain arrays: no DimArray per saved time
     isempty(v.dims) && return DimArray(x, (ti,); metadata = md)
-    return DimArray(stack(parent.(x); dims = 1), (ti, v.dims...); metadata = md)
+    return DimArray(stack(x; dims = 1), (ti, v.dims...); metadata = md)
 end
 
 function _metadata(v)

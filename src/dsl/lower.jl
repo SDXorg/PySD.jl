@@ -98,7 +98,7 @@ _is_static(x::Expr) = all(_is_static, x.args)
 _is_static(x) = true
 function _static_eval(x, L::Lowering)
     sub(y) = y isa EnvRef ? QuoteNode(getfield(L.env, y.key)) :
-             y isa Expr ? Expr(y.head, map(sub, y.args)...) : y
+             y isa Expr ? Expr(y.head, Any[sub(a) for a in y.args]...) : y
     return _in_once(sub(x))
 end
 
