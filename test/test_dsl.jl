@@ -815,3 +815,53 @@ end
     Base.invokelatest(pysd_export_latex, arrays; filename = file)
     @test startswith(read(file, String), "\\documentclass")
 end
+
+@testset "DSL: compiling less (guards of what keeps large models fast to build and run)" begin
+    # broadcasting DimArrays in the parameters' code: as plain arrays, the same
+    # values as DimensionalData's broadcast_dims, in its order of dimensions
+    a, b, c = Dim{:a}([:x, :y]), Dim{:b}([:p, :q, :r]), Dim{:c}([:u])
+    A = DimArray([1.0 2.0 3.0; 4.0 5.0 6.0], (a, b))
+    B = DimArray([10.0, 20.0, 30.0], b)
+    C = DimArray(reshape([0.5, 1.5], 1, 2), (c, a))
+    for args in ((A, B), (B, A), (A, C), (C, B, A))
+        expected = broadcast_dims(+, args...)
+        got = PySD._bc(+, args...)
+        @test got == expected && dims(got) == dims(expected)
+    end
+    @test PySD._bc(*, A, 2) == A .* 2 && PySD._bc(-, 1, B) == 1 .- B          # numbers among them
+    @test PySD._bc(*, A, A) == A .* A                                          # the same dimensions
+    @test PySD._bc(+, 1, 2) == 3                                               # no arrays at all
+    zero_d = DimArray(fill(2.0), ())
+    @test PySD._bc(+, zero_d, zero_d) == 4.0
+    @test_throws DimensionMismatch PySD._bc(+, A, DimArray([1.0, 2.0], Dim{:a}([:x, :z])))
+    @test_throws DimensionMismatch PySD._laid_out(A, Any[b])
+    # repeated over the dimensions it hasn't, in the order given
+    @test PySD._align(B, (a, b)) == DimArray([10.0 20.0 30.0; 10.0 20.0 30.0], (a, b))
+    @test PySD._align(A, (b, a)) == permutedims(A, (b, a))
+
+    # the same equation over other names is one function: arguments and locals
+    # renamed in order, keywords and fields of named tuples as they are
+    e1 = PySD._canonical((:u, :v3), Base.remove_linenums!(:(begin v5 = f(v3; init = v3); return (v5 = v5,) end)))
+    e2 = PySD._canonical((:u, :v4), Base.remove_linenums!(:(begin v7 = f(v4; init = v4); return (v5 = v7,) end)))
+    @test e1 == e2
+    args, body = e1
+    @test args == (Symbol("#1"), Symbol("#2"))
+    @test occursin("init = ", string(body)) && occursin("(v5 = ", string(body))
+
+    # the parameters' code: a try block per name, no closures (Julia lowers a
+    # function with thousands of closures in minutes)
+    m = _dsl("arrays")
+    order = filter(v -> v.kind in (:parameter, :constant), m.vars)
+    code = PySD._params_code(order, m.env, :julia)
+    closures(x) = x isa Expr ? (x.head === :-> ? 1 : 0) + sum(closures, x.args; init = 0) : 0
+    @test closures(code) == 0
+    # a parameter's error names it
+    msg = _build("""@parameters begin
+                        p1[d] = [1.0, 2.0], [unit = NoUnits]
+                    end
+                    @variables begin
+                        x(t)[d], [unit = NoUnits]
+                    end
+                    x ~ p1 .* t""")
+    @test occursin("`p1`: values of size (2,)", msg)
+end
