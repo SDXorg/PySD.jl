@@ -74,9 +74,26 @@ function _globalrefs(ex)
     _lhs!(x) = x isa Symbol ? push!(locals, x) :
                x isa Expr && x.head in (:tuple, :parameters, :call, :(::), :kw) ? foreach(_lhs!, x.args) : nothing
     bound!(ex)
-    ref(x) = x isa Symbol && !(x in locals) && isdefined(@__MODULE__, x) ? GlobalRef(@__MODULE__, x) :
-             x isa Expr && x.head !== :quote && x.head !== :. ? Expr(x.head, map(ref, x.args)...) :
-             x isa Expr && x.head === :. ? Expr(:., ref(x.args[1]), (a isa QuoteNode ? a : ref(a) for a in x.args[2:end])...) : x
+    # (the arguments collected as Any: `map` would widen its result type at the
+    # first value of another type, and compile that again for each type met,
+    # such as the Val of every equation)
+    function ref(@nospecialize(x))
+        x isa Symbol && !(x in locals) && isdefined(@__MODULE__, x) && return GlobalRef(@__MODULE__, x)
+        x isa Expr || return x
+        x.head === :quote && return x
+        y = Expr(x.head)
+        if x.head === :.
+            push!(y.args, ref(x.args[1]))
+            for a in x.args[2:end]
+                push!(y.args, a isa QuoteNode ? a : ref(a))
+            end
+        else
+            for a in x.args
+                push!(y.args, ref(a))
+            end
+        end
+        return y
+    end
     return ref(ex)
 end
 
@@ -94,7 +111,11 @@ function _assign_once(v::Var, byname, numerics)
     fix(x) = numerics === :python ? _python_once(x) : x
     if length(v.parts) == 1 && isempty(v.parts[1].sels)
         rhs = fix(_lower_once(v.parts[1].rhs, byname))
-        return :($(v.id) = $_named($(QuoteNode(v.name)), () -> $_with_dims($rhs, $(QuoteNode(v.dims)))))
+        return :($(v.id) = try
+                               $_with_dims($rhs, $(QuoteNode(v.dims)))
+                           catch e
+                               $_named_error($(QuoteNode(v.name)), e)
+                           end)
     end
     code = Any[:($(v.id) = $_blank($(QuoteNode(v.dims))))]
     for p in v.parts
@@ -126,14 +147,11 @@ function _params_code(order, env, numerics)
              end)
 end
 
-# errors while computing a parameter or a constant name it
-function _named(name, @nospecialize(f))      # one closure per name: not compiled for each
-    try
-        return f()
-    catch e
-        e isa ErrorException ? error("`$name`: " * e.msg) : rethrow()
-    end
-end
+# errors while computing a parameter or a constant name it.  (A try block,
+# not a closure per name: Julia lowers a function with thousands of closures
+# in time that grows with the square of their number, minutes for a large
+# model.)
+_named_error(name, @nospecialize(e)) = e isa ErrorException ? error("`$name`: " * e.msg) : rethrow()
 
 _plain(x, ::Tuple{}) = x
 _plain(x::AbstractDimArray, dims) = Array(parent(_align(x, dims)))
@@ -297,7 +315,7 @@ end
 # Numbers are returned and passed on; arrays live in the buffers `p.work`.
 
 # the names an expression reads or assigns
-function _symbols!(out, x)
+function _symbols!(out, @nospecialize(x))
     if x isa Symbol
         push!(out, x)
     elseif x isa Expr
@@ -308,7 +326,7 @@ function _symbols!(out, x)
     return out
 end
 
-function _assigned!(out, x)
+function _assigned!(out, @nospecialize(x))
     x isa Expr || return out
     x.head === :(=) && x.args[1] isa Symbol && push!(out, x.args[1])
     foreach(a -> _assigned!(out, a), x.args)
@@ -371,7 +389,7 @@ end
 
 # p.par.v1, p.work.w3, p.dt…: the fields of `p` an expression reads, each
 # replaced by a name of its own (_p_work_w3)
-function _pfields!(chains, x)
+function _pfields!(chains, @nospecialize(x))
     x isa Expr || return x
     if x.head === :. && x.args[2] isa QuoteNode
         root = x
@@ -555,13 +573,13 @@ _values(a::AbstractArray{<:DataInterpolations.AbstractInterpolation}, dims) = Lo
 _values(a, dims) = DimArray(float.(a), dims)
 
 # in the order of `dims`, repeated over the dimensions of `dims` it hasn't
-# (a value over [dim1] for a variable over [dim1, dim2], as Vensim does)
+# (a value over [dim1] for a variable over [dim1, dim2], as Vensim does); as
+# plain arrays, for the reason of _bc_dims
 function _align(x::AbstractDimArray, dims)
     DimensionalData.dims(x) == dims && return x
-    if length(DimensionalData.dims(x)) < length(dims)
-        x = DimensionalData.broadcast_dims((a, _) -> a, x, _blank(dims))
-    end
-    return DimensionalData.dims(x) == dims ? x : permutedims(x, dims)
+    out = similar(parent(x), map(length, dims))
+    out .= _laid_out(x, _dimvec(dims))
+    return DimArray(out, dims)
 end
 
 _blank(dims) = DimArray(zeros(map(length, dims)), dims)
