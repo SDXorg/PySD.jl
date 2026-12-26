@@ -362,6 +362,7 @@ const _EQUATIONS = Dict{UInt64,Tuple{Tuple,Expr}}()
 const _EQUATIONS_LOCK = ReentrantLock()
 
 function _equation!(args::Tuple, body::Expr)
+    args, body = _canonical(args, body)
     id = hash((args, body))
     lock(_EQUATIONS_LOCK) do
         old = get!(_EQUATIONS, id, (args, body))
@@ -373,6 +374,46 @@ function _equation!(args::Tuple, body::Expr)
     M = _current()
     M === (@__MODULE__) || (M._EQUATIONS[id] = (args, body))   # kept with the model
     return id
+end
+
+# The same equation over other names (`v5 = v4 * v3` for one variable,
+# `v7 = v6 * v3` for another) is one function: its arguments, then the names it
+# assigns, are renamed in order (#1, #2, …), so that Julia compiles it once for
+# all of them (for each combination of the types of their values).  The names
+# of keywords and of the fields of named tuples stay.
+function _canonical(args::Tuple, body::Expr)
+    names = Dict{Symbol,Symbol}()
+    for a in args
+        names[a] = Symbol("#", length(names) + 1)
+    end
+    _locals!(names, body)
+    return Tuple(Symbol[names[a] for a in args]), _rename(body, names)
+end
+
+function _locals!(names, @nospecialize(x))
+    x isa Expr || return names
+    if x.head === :(=) && x.args[1] isa Symbol
+        haskey(names, x.args[1]) || (names[x.args[1]] = Symbol("#", length(names) + 1))
+    end
+    for a in x.args
+        _locals!(names, _haskey(x, a) ? a.args[2] : a)
+    end
+    return names
+end
+
+# `a = …` naming a field: inside a tuple, (a = 1,), or after its semicolon
+_haskey(x::Expr, @nospecialize(a)) = (x.head === :tuple || x.head === :parameters) && a isa Expr && a.head === :(=)
+
+function _rename(@nospecialize(x), names)
+    x isa Symbol && return get(names, x, x)
+    x isa Expr || return x
+    x.head === :quote && return x
+    x.head === :kw && return Expr(:kw, x.args[1], _rename(x.args[2], names))
+    y = Expr(x.head)
+    for a in x.args
+        push!(y.args, _haskey(x, a) ? Expr(:(=), a.args[1], _rename(a.args[2], names)) : _rename(a, names))
+    end
+    return y
 end
 
 _register!(eqs) = lock(() -> merge!(_EQUATIONS, eqs), _EQUATIONS_LOCK)
