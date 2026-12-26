@@ -5,9 +5,13 @@ using Documenter, PySD
 using DimensionalData                           # for the docstring of DimArray(::Results, name)
 using OrdinaryDiffEqLowOrderRK, SciMLBase       # loads PySD's SciML extension, for its docstrings
 
-# the docstrings' examples: a stock drained at a rate k
+# NEWS.md is the changelog page, as it is in the repository
+cp(joinpath(@__DIR__, "..", "NEWS.md"), joinpath(@__DIR__, "src", "news.md"); force = true)
+
+# what the docstrings' examples use (one setup per module: a second call would replace the first):
+# `m`, a stock drained at a rate k (running, stepping); `r`, a run with a dimension (saving results)
 DocMeta.setdocmeta!(PySD, :DocTestSetup, quote
-    using PySD
+    using PySD, DimensionalData, Unitful
     m = Model(@equations(begin
                   @parameters begin
                       k = 0.5, [unit = u"1/s"]
@@ -20,14 +24,6 @@ DocMeta.setdocmeta!(PySD, :DocTestSetup, quote
                   ∂t(x) ~ -outflow
                   x(t₀) ~ 100
               end); time = 0:0.5:4, time_unit = u"s")
-end; recursive = true)
-
-# NEWS.md is the changelog page, as it is in the repository
-cp(joinpath(@__DIR__, "..", "NEWS.md"), joinpath(@__DIR__, "src", "news.md"); force = true)
-
-# the run the docstrings' examples use
-DocMeta.setdocmeta!(PySD, :DocTestSetup, quote
-    using PySD, DimensionalData, Unitful
     region = Dim{:region}([:north, :south])
     population_model = @equations begin
         @parameters begin
