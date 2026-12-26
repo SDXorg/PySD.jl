@@ -46,6 +46,27 @@ Results
 SciMLBase.ODEProblem(::Model)
 ```
 
+## Saving results
+
+```@docs
+save_results(::Results, ::AbstractString)
+select_variables
+select_times
+results_table
+PySD.ResultsTable
+PySD.PooledLabels
+DimensionalData.DimArray(::Results, ::Union{Symbol,AbstractString})
+dimarrays
+PySD.write_table
+PySD.file_format
+PySD.FileFormat
+PySD.write_netcdf
+PySD.write_netcdf!
+PySD.netcdf_variable!
+PySD.netcdf_dimension!
+PySD.NetCDFCoordinates
+```
+
 ## Precompiling a model
 
 ```@docs
@@ -148,6 +169,6 @@ pysd_free_ticks!
 ### Results and versions
 
 ```@docs
-save_results
+save_results(::Any, ::AbstractVector, ::Dict, ::AbstractString)
 check_compat
 ```

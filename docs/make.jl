@@ -2,10 +2,30 @@
 # (CI deploys it to GitHub Pages: the latest from main as "dev", each release
 # tag as its version and "stable".)
 using Documenter, PySD
+using DimensionalData                           # for the docstring of DimArray(::Results, name)
 using OrdinaryDiffEqLowOrderRK, SciMLBase       # loads PySD's SciML extension, for its docstrings
 
 # NEWS.md is the changelog page, as it is in the repository
 cp(joinpath(@__DIR__, "..", "NEWS.md"), joinpath(@__DIR__, "src", "news.md"); force = true)
+
+# the run the docstrings' examples use
+DocMeta.setdocmeta!(PySD, :DocTestSetup, quote
+    using PySD, DimensionalData, Unitful
+    region = Dim{:region}([:north, :south])
+    population_model = @equations begin
+        @parameters begin
+            growth[region] = [0.1, 0.2], [unit = u"1/yr"]
+        end
+        @variables begin
+            population(t)[region], [unit = NoUnits, description = "people"]
+            total(t), [unit = NoUnits]
+        end
+        ∂t(population) ~ growth .* population
+        population(t₀) ~ 100
+        total ~ sum_over(population, region)
+    end
+    r = run_model(Model(population_model; time = 0:1:4, time_unit = u"yr"))
+end; recursive = true)
 
 makedocs(;
     sitename = "PySD.jl",
@@ -23,6 +43,7 @@ makedocs(;
             "Translating a Vensim model" => "translating.md",
             "Writing models" => "writing.md",
             "Running a model" => "running.md",
+            "Saving results" => "saving.md",
             "Solvers and the model's ticks" => "solvers.md",
             "Sensitivity and derivatives" => "sensitivity.md",
             "Models as packages" => "packages.md",
