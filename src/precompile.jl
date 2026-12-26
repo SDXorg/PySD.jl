@@ -4,7 +4,9 @@
 # units) is then compiled once and saved with the package, not compiled again
 # in each session.  What is the model's own (its equations, for the types of
 # its values) is compiled for each model, when it first runs.
-PrecompileTools.@setup_workload begin
+# (in a `let`: at the top level, Julia 1.10 would make its names globals of
+# PySD's, clashing with the names PySD imports, as `path`)
+PrecompileTools.@setup_workload let
     region = Dim{:region}([:north, :south])
     sector = Dim{:sector}([:farms, :mills, :mines])
     dir = mktempdir()
