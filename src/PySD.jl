@@ -107,6 +107,7 @@ include("dsl/tables.jl")
 include("dsl/variables.jl")
 include("dsl/units_check.jl")
 include("dsl/latex.jl")
+include("precompile.jl")
 
 __init__() = _load_libm()
 

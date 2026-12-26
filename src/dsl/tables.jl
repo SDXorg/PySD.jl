@@ -24,18 +24,24 @@ function DimensionalData.DimStack(r::Results)
     ti = Ti(r.time)
     names, layers = Symbol[], AbstractDimArray[]
     for name in _tabular_names(r)
-        v, x = r.model.byname[name], r[name]
+        v = r.model.byname[name]
         if v.kind in (:parameter, :constant)
+            x = r[name]
             push!(layers, isempty(v.dims) ? DimArray(fill(x), ()) : x)
         elseif isempty(v.dims)
-            push!(layers, DimArray(x, (ti,)))
+            push!(layers, DimArray(_saved_values(r, v), (ti,)))
         else
-            push!(layers, DimArray(stack(parent.(x); dims = 1), (ti, v.dims...)))
+            push!(layers, DimArray(stack(_saved_values(r, v); dims = 1), (ti, v.dims...)))
         end
         push!(names, name)
     end
     return DimStack(NamedTuple{Tuple(names)}(Tuple(layers)))
 end
+
+# a name's values at each saved time, the arrays as they were saved (r[name]
+# gives DimArrays, whose constructor Julia compiles again for each combination
+# of dimensions: seconds over the names of a large model)
+_saved_values(r::Results, v) = (i = r.index[v.name]; [s[i] for s in r.saved])
 
 # The columns of a run's results: Vensim's names for the elements of arrays,
 # the first dimension slowest.  (A NamedTuple would make Julia compile a type
@@ -53,20 +59,20 @@ function Tables.columns(r::Results)
     names, columns = Symbol[:time], AbstractVector[r.time]
     n = length(r.time)
     for name in _tabular_names(r)
-        v, x = r.model.byname[name], r[name]
+        v = r.model.byname[name]
         constant = v.kind in (:parameter, :constant)
+        x = constant ? r[name] : _saved_values(r, v)
         if isempty(v.dims)
             push!(names, name)
             push!(columns, constant ? fill(x, n) : x)
             continue
         end
-        labels = [string.(DimensionalData.lookup(d)) for d in v.dims]
+        labels = [string.(_labels(d)) for d in v.dims]
         for J in CartesianIndices(reverse(map(length, v.dims)))
             I = reverse(Tuple(J))
             push!(names, Symbol(name, "[", join((labels[k][I[k]] for k in eachindex(I)), ","), "]"))
         end
-        constant ? _element_columns!(columns, parent(x), n) :
-                   _element_columns!(columns, [parent(y) for y in x], map(length, v.dims))
+        constant ? _element_columns!(columns, parent(x), n) : _element_columns!(columns, x, map(length, v.dims))
     end
     return ResultsColumns(names, columns, Dict(nm => i for (i, nm) in enumerate(names)))
 end

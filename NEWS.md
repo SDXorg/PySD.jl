@@ -4,6 +4,27 @@ What changes in each version, newest first.  Each version's
 [release](https://github.com/SDXorg/PySD.jl/releases) has the full notes
 and the tests run before it.
 
+## Unreleased
+
+### Changed
+
+- **Faster to build and to run the first time.**  A model of 2,000 names
+  builds in 3.5 s instead of 102 s and runs the first time in 54 s instead of
+  105 s; the teacup builds in 2 s instead of 20 s.  Equations that read alike
+  are compiled once; the code that calls the equations is compiled without
+  LLVM's optimizations; the parameters' code has no closure per name and
+  broadcasts its arrays as plain arrays; a precompile workload (a small model
+  with arrays, operators, lookups and an Excel sheet) compiles what every
+  model needs when PySD.jl is installed.  See the new *Performance* page.
+- **Later runs allocate only for the saved results**: the saved values of a
+  step no longer allocate in proportion to the square of their number (a
+  later run of the 2,000-name model: 4 MB instead of 416 MB, 20 ms instead of
+  160 ms).
+- Results as tables (`Tables.columns`, `DimStack`) no longer compile a
+  DimArray constructor for each combination of dimensions.
+
+Same results to the last digit.
+
 ## 0.14.1 (2026-12-02)
 
 ### Changed
