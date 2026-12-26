@@ -275,9 +275,12 @@ function _rhs_code(vars, ops, statevec, L::Lowering, mode)
     if mode === :observe
         # saved results: copies, in the order of _shown; their dimensions are
         # added when they are read (a DimArray of each type here would compile
-        # the constructor again for every combination of dimensions)
+        # the constructor again for every combination of dimensions).  Filled
+        # one by one: Any[v1, v2, …] with thousands of values allocates in
+        # proportion to the square of their number.
         vals = [isempty(v.dims) ? v.id : :(copy($(v.id))) for v in _shown(vars)]
-        last = :(return Any[$(vals...)])
+        last = Expr(:block, :(saved = Vector{Any}(undef, $(length(vals)))),
+                    (:(saved[$i] = $x) for (i, x) in enumerate(vals))..., :(return saved))
         return _split(units, last, (:u, :p, :t), vars, ops, statevec, :u)
     end
     for v in vars
