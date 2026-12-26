@@ -157,10 +157,10 @@ end
 # model.)
 _named_error(name, @nospecialize(e)) = e isa ErrorException ? error("`$name`: " * e.msg) : rethrow()
 
-_plain(x, ::Tuple{}) = x
-_plain(x::AbstractDimArray, dims) = Array(parent(_align(x, dims)))
-_plain(x::AbstractDimArray, ::Tuple{}) = ndims(x) == 0 ? x[] : x
-_plain(x, dims) = x
+_plain(@nospecialize(x), ::Tuple{}) = x
+_plain(@nospecialize(x::AbstractDimArray), @nospecialize(dims)) = Array(parent(_align(x, dims)))
+_plain(@nospecialize(x::AbstractDimArray), ::Tuple{}) = ndims(x) == 0 ? x[] : x
+_plain(@nospecialize(x), @nospecialize(dims)) = x
 
 # --- the code at every step ---------------------------------------------------------
 
@@ -586,50 +586,53 @@ end
 
 # --- helpers -----------------------------------------------------------------------
 
-_with_dims(x, ::Tuple{}) = x isa Integer ? float(x) : x
-_with_dims(x, dims::Tuple) = _over(x, dims)
+_with_dims(@nospecialize(x), ::Tuple{}) = x isa Integer ? float(x) : x
+_with_dims(@nospecialize(x), @nospecialize(dims::Tuple)) = _over(x, dims)
 
 # a parameter's value over its dimensions, by what it is (the inputs read from
-# files have _with_dims methods of their own, src/dsl/inputs.jl)
-_over(x::AbstractDimArray, dims) = _align(x, dims)
-_over(x::Number, dims) = DimArray(fill(float(x), map(length, dims)), dims)
-function _over(x::AbstractArray, dims)
+# files have _with_dims methods of their own, src/dsl/inputs.jl).  These, and
+# the helpers after, run once per run (unspecialized: Julia compiles them once,
+# not again for each combination of dimensions, a type of its own)
+_over(@nospecialize(x::AbstractDimArray), @nospecialize(dims)) = _align(x, dims)
+_over(@nospecialize(x::Number), @nospecialize(dims)) = DimArray(fill(float(x), map(length, dims)), dims)
+function _over(@nospecialize(x::AbstractArray), @nospecialize(dims))
     _by_first(x, dims) && return _stack_first([_with_dims(v, Base.tail(dims)) for v in x], dims)
     sz = map(length, dims)
     size(x) == sz || (x isa AbstractVector && length(x) == prod(sz)) ||
         error("values of size $(size(x)) for dimensions of size $sz")
     return _values(reshape(x, sz), dims)
 end
-_over(x, dims) = _over(collect(x), dims)
+_over(@nospecialize(x), @nospecialize(dims)) = _over(collect(x), dims)
 
 # one value per element of the first dimension (a number for all the others,
 # an array, or nested vectors again), not the values one after the other
-_by_first(x::AbstractVector, dims) =
+_by_first(@nospecialize(x::AbstractVector), @nospecialize(dims)) =
     length(dims) > 1 && length(x) == length(first(dims)) &&
     !(eltype(x) <: Number && length(x) == prod(map(length, dims)))
-_by_first(x, dims) = false
+_by_first(@nospecialize(x), @nospecialize(dims)) = false
 
-_stack_first(parts::AbstractVector{<:LookupArray}, dims) =      # lookups written in the model
+# lookups written in the model
+_stack_first(@nospecialize(parts::AbstractVector{<:LookupArray}), @nospecialize(dims)) =
     LookupArray(DimArray(stack([parent(p.series) for p in parts]; dims = 1), dims))
-_stack_first(parts, dims) = DimArray(stack(parent.(parts); dims = 1), dims)
+_stack_first(@nospecialize(parts), @nospecialize(dims)) = DimArray(stack(parent.(parts); dims = 1), dims)
 
 # one lookup written in the model per element: as the lookups read from files
-_values(a::AbstractArray{<:DataInterpolations.AbstractInterpolation}, dims) = LookupArray(DimArray(collect(a), dims))
-_values(a, dims) = DimArray(float.(a), dims)
+_values(@nospecialize(a::AbstractArray{<:DataInterpolations.AbstractInterpolation}), @nospecialize(dims)) = LookupArray(DimArray(collect(a), dims))
+_values(@nospecialize(a), @nospecialize(dims)) = DimArray(float.(a), dims)
 
 # in the order of `dims`, repeated over the dimensions of `dims` it hasn't
 # (a value over [dim1] for a variable over [dim1, dim2], as Vensim does); as
 # plain arrays, for the reason of _bc_dims
-function _align(x::AbstractDimArray, dims)
+function _align(@nospecialize(x::AbstractDimArray), @nospecialize(dims))
     DimensionalData.dims(x) == dims && return x
     out = similar(parent(x), map(length, dims))
     out .= _laid_out(x, _dimvec(dims))
     return DimArray(out, dims)
 end
 
-_blank(dims) = DimArray(zeros(map(length, dims)), dims)
+_blank(@nospecialize(dims)) = DimArray(zeros(map(length, dims)), dims)
 
-function _setpart!(x::AbstractDimArray, val, sels::NamedTuple)
+function _setpart!(@nospecialize(x::AbstractDimArray), @nospecialize(val), @nospecialize(sels::NamedTuple))
     # a part of another number type (a Dual parameter's): the array takes it
     T = promote_type(eltype(x), _numtype(val))
     T === eltype(x) || (x = DimArray(Array{T}(parent(x)), DimensionalData.dims(x)))

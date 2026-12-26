@@ -94,7 +94,7 @@ end
                          "run_model(m; inputs = (; parents = (run_model(parent),)))")
 
 _with_dims(c::ParentSeries, ::Tuple{}) = _from_sources(c, ())
-_with_dims(c::ParentSeries, dims::Tuple) = _from_sources(c, dims)
+_with_dims(c::ParentSeries, @nospecialize(dims::Tuple)) = _from_sources(c, dims)
 function _from_sources(c::ParentSeries, dims::Tuple)
     r = _parent(c)
     r === nothing && return isempty(dims) ? NoParent(c.name) :
@@ -212,7 +212,7 @@ struct LookupArray{F,N,A<:AbstractArray{F,N}}
 end
 
 _with_dims(c::SeriesCells, ::Tuple{}) = only(_read(c, 1))
-function _with_dims(c::SeriesCells, dims::Tuple)
+function _with_dims(c::SeriesCells, @nospecialize(dims::Tuple))
     sz = map(length, dims)
     s = _read(c, prod(sz))
     length(s) == prod(sz) || error("$(length(s)) series in $(c.cells) for dimensions of size $sz")
@@ -224,17 +224,17 @@ end
 # per element of the first two, and so on)
 const _Blocks = Union{AbstractVector{SeriesCells}, AbstractVector{<:AbstractVector{SeriesCells}},
                      AbstractVector{<:AbstractVector{<:AbstractVector{SeriesCells}}}}
-function _with_dims(cs::_Blocks, dims::Tuple)
+function _with_dims(@nospecialize(cs::_Blocks), @nospecialize(dims::Tuple))
     length(cs) == length(first(dims)) || error("$(length(cs)) blocks of cells for $(length(first(dims))) elements")
     rest = Base.tail(dims)
     isempty(rest) && return LookupArray(DimArray([only(_read(c, 1)) for c in cs], dims))  # one series each
     parts = [parent(_with_dims(c, rest).series) for c in cs]
     return LookupArray(DimArray(stack(parts; dims = 1), dims))
 end
-_with_dims(f::LookupArray, dims::Tuple) =
+_with_dims(@nospecialize(f::LookupArray), @nospecialize(dims::Tuple)) =
     f.series isa AbstractDimArray ? LookupArray(_align(f.series, dims)) :
     size(f.series) == map(length, dims) ? f : error("series of size $(size(f.series)) for dimensions of size $(map(length, dims))")
-_plain(f::LookupArray, dims::Tuple) = f.series isa AbstractDimArray ? LookupArray(Array(parent(_align(f.series, dims)))) : f
+_plain(@nospecialize(f::LookupArray), @nospecialize(dims::Tuple)) = f.series isa AbstractDimArray ? LookupArray(Array(parent(_align(f.series, dims)))) : f
 _plain(f::LookupArray, ::Tuple{}) = f
 
 _callf(f, x) = f(x)
