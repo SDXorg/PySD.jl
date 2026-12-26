@@ -17,6 +17,10 @@ function _model_module(home::Module)
     name = Symbol("#PySD model ", Threads.atomic_add!(_MODELS, 1) + 1)
     code = :(module $name
         import PySD
+        # The code at every step calls an equation after another, thousands
+        # for a large model: LLVM's optimizations would take long over such a
+        # function and gain nothing (the equations, PySD's, are optimized).
+        Base.Experimental.@compiler_options optimize=0
         const _EQUATIONS = Dict{UInt64,Tuple{Tuple,Expr}}()
         __init__() = PySD._register!(_EQUATIONS)        # when a package loads the model
         # Parameters and constants are computed once per run: compiling their
