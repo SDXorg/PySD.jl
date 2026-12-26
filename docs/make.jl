@@ -8,9 +8,22 @@ using OrdinaryDiffEqLowOrderRK, SciMLBase       # loads PySD's SciML extension, 
 # NEWS.md is the changelog page, as it is in the repository
 cp(joinpath(@__DIR__, "..", "NEWS.md"), joinpath(@__DIR__, "src", "news.md"); force = true)
 
-# the run the docstrings' examples use
+# what the docstrings' examples use (one setup per module: a second call would replace the first):
+# `m`, a stock drained at a rate k (running, stepping); `r`, a run with a dimension (saving results)
 DocMeta.setdocmeta!(PySD, :DocTestSetup, quote
     using PySD, DimensionalData, Unitful
+    m = Model(@equations(begin
+                  @parameters begin
+                      k = 0.5, [unit = u"1/s"]
+                  end
+                  @variables begin
+                      x(t), [unit = u"m"]
+                      outflow(t), [unit = u"m/s"]
+                  end
+                  outflow ~ k * x
+                  ∂t(x) ~ -outflow
+                  x(t₀) ~ 100
+              end); time = 0:0.5:4, time_unit = u"s")
     region = Dim{:region}([:north, :south])
     population_model = @equations begin
         @parameters begin
@@ -46,6 +59,8 @@ makedocs(;
             "Saving results" => "saving.md",
             "Solvers and the model's ticks" => "solvers.md",
             "Sensitivity and derivatives" => "sensitivity.md",
+            "Step by step, and coupling with other models" => "stepping.md",
+            "A hybrid model: system dynamics and agents" => "hybrid_example.md",
             "Models as packages" => "packages.md",
             "Performance" => "performance.md",
             "Exploring a model in the browser" => "explorer.md",

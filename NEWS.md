@@ -8,6 +8,20 @@ and the tests run before it.
 
 ### Added
 
+- **A run step by step**, with CommonSolve's interface (the one SciML's
+  solvers and Agents.jl use): `sim = init(model; params, inputs)` starts a
+  run, `step!(sim)` advances it one step of Δt, `step!(sim, dt, true)` by a
+  time, `solve!(sim)` to the end; `solve(model)` gives exactly what
+  `run_model(model)` gives.  Between steps, `sim[name]` reads any name now and
+  `sim[name] = x` sets a parameter, an input or a stock from now on (the
+  constants are computed again; delays, smooths, trends, samples, fixed
+  delays and random draws go on correctly); `results(sim)` gives what was
+  saved so far, as `run_model`'s `Results`.  So a model can be coupled with
+  other models, such as agent-based models: the guide's new pages "Step by
+  step, and coupling with other models" and "A hybrid model: system dynamics
+  and agents" show it with Agents.jl.  CommonSolve is a new (small)
+  dependency; Agents.jl is not one.
+
 - **Saving results** ([Saving results](https://sdxorg.github.io/PySD.jl/dev/saving/)):
   `save_results(r, "run.nc")`, `"run.parquet"` (with Parquet2 loaded) or
   `"run.csv"` (with CSV loaded), the format from the file's extension.  It
