@@ -52,23 +52,28 @@ mutable struct UnitCheck
     unchecked::Int
 end
 
+# Each unit is a type of its own (Unitful), and so is each vector of them: the
+# units go through here unspecialized and in Vector{Any}, so that Julia compiles
+# the helpers once, not again for each unit and combination of units met (a
+# minute for a large model's).
+
 # :any — a plain number, which takes the unit that fits; :unknown — can't tell
 const _ANY = :any
 const _UNKNOWN = :unknown
 
 _declared_unit(v::Var) = (u = unit_value(v.decl.metadata[:unit]); u === NoUnits ? Unitful.NoUnits : u)
 
-_same(a, b) = a === _ANY || b === _ANY || a === _UNKNOWN || b === _UNKNOWN ||
+_same(@nospecialize(a), @nospecialize(b)) = a === _ANY || b === _ANY || a === _UNKNOWN || b === _UNKNOWN ||
     (Unitful.dimension(a) == Unitful.dimension(b) && Unitful.convfact(a, b) == 1)
 
-_ustr(u) = u === Unitful.NoUnits ? "NoUnits" : string(u)
+_ustr(@nospecialize(u)) = u === Unitful.NoUnits ? "NoUnits" : string(u)
 
-function _issue!(c::UnitCheck, v, src, msg)
+function _issue!(c::UnitCheck, @nospecialize(v), src, msg)
     push!(c.issues, UnitIssue(v.name, src, msg))
     return _UNKNOWN
 end
 
-function _expect!(c, v, src, got, expected, what)
+function _expect!(c, v, src, @nospecialize(got), @nospecialize(expected), what)
     got === _UNKNOWN && (c.unchecked += 1; return)
     _same(got, expected) ||
         _issue!(c, v, src, "$what is in $(_ustr(got)), should be $(_ustr(expected))" *
@@ -77,7 +82,7 @@ end
 
 # all the same unit (+, -, min, max, comparisons, branches): that unit
 function _all_same(c, us, v, src, what)
-    known = [u for u in us if u !== _ANY && u !== _UNKNOWN]
+    known = Any[u for u in us if u !== _ANY && u !== _UNKNOWN]
     isempty(known) && return any(==(_UNKNOWN), us) ? _UNKNOWN : _ANY
     for u in known[2:end]
         _same(known[1], u) || return _issue!(c, v, src, "$what of $(_ustr(known[1])) and $(_ustr(u))" *
@@ -86,15 +91,15 @@ function _all_same(c, us, v, src, what)
     return known[1]
 end
 
-_mul(a, b) = a === _UNKNOWN || b === _UNKNOWN ? _UNKNOWN : a === _ANY ? b : b === _ANY ? a : a * b
-_div(a, b) = a === _UNKNOWN || b === _UNKNOWN ? _UNKNOWN : b === _ANY ? a : a === _ANY ? inv(b) : a / b
+_mul(@nospecialize(a), @nospecialize(b)) = a === _UNKNOWN || b === _UNKNOWN ? _UNKNOWN : a === _ANY ? b : b === _ANY ? a : a * b
+_div(@nospecialize(a), @nospecialize(b)) = a === _UNKNOWN || b === _UNKNOWN ? _UNKNOWN : b === _ANY ? a : a === _ANY ? inv(b) : a / b
 
-function _none!(c, u, v, src, what)
+function _none!(c, @nospecialize(u), v, src, what)
     u in (_ANY, _UNKNOWN) && return
     _same(u, Unitful.NoUnits) || _issue!(c, v, src, "$what of a value in $(_ustr(u)); it takes NoUnits")
 end
 
-function _time!(c, u, v, src, what)
+function _time!(c, @nospecialize(u), v, src, what)
     u in (_ANY, _UNKNOWN) && return
     _same(u, c.model.time_unit) || _issue!(c, v, src, "$what is in $(_ustr(u)), not a time ($(_ustr(c.model.time_unit)))")
 end
@@ -127,7 +132,7 @@ function _ucheck(c::UnitCheck, x, v, src)
     if f === _bc                                                    # element by element: as the function
         return _ucheck(c, Expr(:call, args[1], args[2:end]...), v, src)
     end
-    us() = [_ucheck(c, a, v, src) for a in args]
+    us() = Any[_ucheck(c, a, v, src) for a in args]
     if x.args[1] isa VarRef                                         # a lookup or data series: its unit
         foreach(a -> _ucheck(c, a, v, src), args)
         return _declared_unit(m.byname[x.args[1].name])
@@ -162,7 +167,7 @@ function _ucheck(c::UnitCheck, x, v, src)
     elseif f === pysd_zidz || f === pysd_xidz
         u = us()
         q = _div(u[1], u[2])
-        f === pysd_xidz && _all_same(c, [q, u[3]], v, src, "xidz's value and its value for 0")
+        f === pysd_xidz && _all_same(c, Any[q, u[3]], v, src, "xidz's value and its value for 0")
         return q
     elseif f === sum_over || f === maximum_over || f === minimum_over || f === previous || f === DimensionalData.set
         return _ucheck(c, args[1], v, src)
@@ -174,7 +179,7 @@ function _ucheck(c::UnitCheck, x, v, src)
         return _ucheck(c, args[1], v, src)
     elseif f === allocate_by_priority || f === allocate_available     # shares of the request
         foreach(x -> _ucheck(c, x, v, src), args[2:3])
-        return _all_same(c, [_ucheck(c, args[1], v, src), _ucheck(c, args[end - (f === allocate_available ? 2 : 1)], v, src)],
+        return _all_same(c, Any[_ucheck(c, args[1], v, src), _ucheck(c, args[end - (f === allocate_available ? 2 : 1)], v, src)],
                          v, src, "the request and the supply")
     elseif f === LinearAlgebra.inv
         return _div(_ANY, _ucheck(c, args[1], v, src))
@@ -188,21 +193,21 @@ function _ucheck(c::UnitCheck, x, v, src)
 end
 
 function _ucheck_op(c::UnitCheck, o::Operator, v, src)
-    a = [_ucheck(c, x, v, src) for x in o.call.args]
+    a = Any[_ucheck(c, x, v, src) for x in o.call.args]
     k = o.call.kind
     init = get(o.call.kwargs, :init, nothing)
     ui = init === nothing ? _ANY : _ucheck(c, init, v, src)
     if k in (:smooth, :delay)
         _time!(c, a[2], v, src, "the delay time of $k")
-        return _all_same(c, [a[1], ui], v, src, "$k's input and initial value")
+        return _all_same(c, Any[a[1], ui], v, src, "$k's input and initial value")
     elseif k === :trend
         _time!(c, a[2], v, src, "the averaging time of trend")
         return _div(_ANY, c.model.time_unit)
     elseif k === :fixed_delay
         _time!(c, _ucheck(c, o.call.kwargs[:τ], v, src), v, src, "the delay τ in x(t - τ)")
-        return _all_same(c, [a[1], ui], v, src, "the delayed value and its initial value")
+        return _all_same(c, Any[a[1], ui], v, src, "the delayed value and its initial value")
     elseif k === :sample_if_true
-        return _all_same(c, [a[2], ui], v, src, "sample_if_true's input and initial value")
+        return _all_same(c, Any[a[2], ui], v, src, "sample_if_true's input and initial value")
     elseif k === :random_0_1
         return Unitful.NoUnits
     elseif k in _RANDOM_KINDS                                       # bounds, mean, spread: one unit
