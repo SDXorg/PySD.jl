@@ -4,6 +4,42 @@ What changes in each version, newest first.  Each version's
 [release](https://github.com/SDXorg/PySD.jl/releases) has the full notes
 and the tests run before it.
 
+## Unreleased
+
+Models translated for 0.14.0 to 0.14.2 run unchanged: the spatial functions are new, nothing is removed or renamed.
+
+### Added
+
+- **Spatial models** (phase 1): regions from vector files or any
+  GeoInterface table (`region_dim`), raster cells as a model dimension
+  (`grid_cells`), inputs on the grid (`on_grid`, `cell_values`,
+  `cell_area`, `zonal_values`, `time_series`), cells linked to regions by
+  matrices (`region_membership`, `region_coverage`, `aggregation_matrix`,
+  `disaggregation_matrix`), results to NetCDF and GeoPackage
+  (`result_raster`, `save_rasters`, `region_table`, `save_regions`) and an
+  area-conservation check (`check_area`).  The readers and writers are
+  package extensions, loaded with Rasters.jl, GeoDataFrames.jl or
+  GeoInterface.jl; see the "Spatial models" guide.  Translated models are
+  unchanged.
+- **Spatial models** (phase 2): neighbourhoods on the grid as sparse
+  matrices used in equations (`cell_neighbours`, `focal_matrix` with a
+  kernel or a distance decay, `shift_matrix`), distances from cells to the
+  cells of a class (with NearestNeighbors.jl) or to roads, rivers and towns
+  (with GeometryOps.jl) (`distance_to`, `cell_centres`), regions that share
+  a border (`region_adjacency`, queen or rook; the spatial lag is a matrix
+  product), flows between regions as origin-destination matrices
+  (documented), sparse membership matrices for large grids
+  (`region_membership(…; sparse = true)`, `region_coverage(…; sparse = true)`),
+  and several land uses competing for cells (`allocate_land`, CLUE-type,
+  also an operator of the equations).  A sparse matrix parameter stays
+  sparse in a model.
+- The spatial writers build on the generic export: `region_table` is the
+  long `results_table` with the regions' geometries, `save_results(r,
+  "x.gpkg")` (and `.geojson`, `.shp`, with GeoDataFrames loaded) writes it,
+  `save_regions` is that call, and `result_raster` and `save_rasters` take
+  `DimArray(results, name)` and `select_times`; `save_rasters(path,
+  results)` writes the chosen names and times.
+
 ## 0.14.2 (2026-12-27)
 
 Models translated for 0.14.0 and 0.14.1 run unchanged: nothing is removed or renamed, and results are the same to the last digit.
@@ -36,36 +72,6 @@ Models translated for 0.14.0 and 0.14.1 run unchanged: nothing is removed or ren
   table) and `PySD.write_netcdf` (any DimArrays, CF conventions).
 - Parquet and CSV are package extensions (`PySDParquet2Ext`, `PySDCSVExt`):
   PySD.jl loads neither package itself.
-- **Spatial models** (phase 1): regions from vector files or any
-  GeoInterface table (`region_dim`), raster cells as a model dimension
-  (`grid_cells`), inputs on the grid (`on_grid`, `cell_values`,
-  `cell_area`, `zonal_values`, `time_series`), cells linked to regions by
-  matrices (`region_membership`, `region_coverage`, `aggregation_matrix`,
-  `disaggregation_matrix`), results to NetCDF and GeoPackage
-  (`result_raster`, `save_rasters`, `region_table`, `save_regions`) and an
-  area-conservation check (`check_area`).  The readers and writers are
-  package extensions, loaded with Rasters.jl, GeoDataFrames.jl or
-  GeoInterface.jl; see the "Spatial models" guide.  Translated models are
-  unchanged.
-- **Spatial models** (phase 2): neighbourhoods on the grid as sparse
-  matrices used in equations (`cell_neighbours`, `focal_matrix` with a
-  kernel or a distance decay, `shift_matrix`), distances from cells to the
-  cells of a class (with NearestNeighbors.jl) or to roads, rivers and towns
-  (with GeometryOps.jl) (`distance_to`, `cell_centres`), regions that share
-  a border (`region_adjacency`, queen or rook; the spatial lag is a matrix
-  product), flows between regions as origin-destination matrices
-  (documented), sparse membership matrices for large grids
-  (`region_membership(…; sparse = true)`, `region_coverage(…; sparse = true)`),
-  and several land uses competing for cells (`allocate_land`, CLUE-type,
-  also an operator of the equations).  A sparse matrix parameter stays
-  sparse in a model.
-- The spatial writers build on the generic export: `region_table` is the
-  long `results_table` with the regions' geometries, `save_results(r,
-  "x.gpkg")` (and `.geojson`, `.shp`, with GeoDataFrames loaded) writes it,
-  `save_regions` is that call, and `result_raster` and `save_rasters` take
-  `DimArray(results, name)` and `select_times`; `save_rasters(path,
-  results)` writes the chosen names and times.
-
 ### Changed
 
 - **Faster to build and to run the first time.**  A model of 2,000 names

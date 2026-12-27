@@ -1,7 +1,7 @@
 [deps]
 Agents = "46ada45e-f475-11e8-01d0-f70cc89e6671"
-CairoMakie = "13f3f980-e62b-5c42-98c6-ff1f3baf88f0"
 ArchGDAL = "c9ce4bd3-c3d5-55b8-8973-c0e20141b8c3"
+CairoMakie = "13f3f980-e62b-5c42-98c6-ff1f3baf88f0"
 DimensionalData = "0703355e-b756-11e9-17c0-8b28908087d0"
 Documenter = "e30172f5-a6a5-5a46-863b-614d45cd2de4"
 ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
