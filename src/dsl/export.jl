@@ -478,16 +478,20 @@ FileFormat(name::Symbol) = FileFormat{name}()
 
 const _EXTENSIONS = Dict(".parquet" => :parquet, ".pq" => :parquet,
                          ".nc" => :netcdf, ".nc4" => :netcdf, ".cdf" => :netcdf,
-                         ".csv" => :csv, ".arrow" => :arrow, ".feather" => :arrow)
+                         ".csv" => :csv, ".arrow" => :arrow, ".feather" => :arrow,
+                         ".gpkg" => :gpkg, ".geojson" => :geojson, ".shp" => :shp)
 
 # what to load for a format an extension writes
-const _FORMAT_PACKAGES = Dict(:parquet => "Parquet2", :csv => "CSV")
+const _FORMAT_PACKAGES = Dict(:parquet => "Parquet2", :csv => "CSV",
+                              :gpkg => "GeoDataFrames", :geojson => "GeoDataFrames", :shp => "GeoDataFrames")
 
 """
     PySD.file_format(path) -> Symbol
 
 The format of a file from its extension: `:parquet` (`.parquet`, `.pq`),
-`:netcdf` (`.nc`, `.nc4`, `.cdf`), `:csv`, `:arrow` (`.arrow`, `.feather`).
+`:netcdf` (`.nc`, `.nc4`, `.cdf`), `:csv`, `:arrow` (`.arrow`, `.feather`),
+and the vector files of spatial models `:gpkg`, `:geojson`, `:shp`
+([`save_regions`](@ref)).
 
 ```jldoctest
 julia> PySD.file_format("run.parquet")
@@ -508,7 +512,9 @@ end
 Write any Tables.jl `table` to `path` in the format of its extension, the
 keywords to the format's writer: `.parquet` with Parquet2
 (`Parquet2.writefile`; load Parquet2 first), `.csv` with CSV (`CSV.write`;
-load CSV first).  Without the package loaded, the error says which to load.
+load CSV first), `.gpkg`, `.geojson` and `.shp` with GeoDataFrames (a table
+with a `geometry` column, `crs` a keyword; load GeoDataFrames first).
+Without the package loaded, the error says which to load.
 A [`results_table`](@ref), or any other table:
 
 ```julia
@@ -550,6 +556,9 @@ PySD.write_table(path, results_table(r2; table_kw...); kwargs...)  # .parquet, .
   (`using Parquet2`).  Other keywords go to `Parquet2.writefile`.
 - `.csv`: the same, written by CSV: load it first (`using CSV`).  Other
   keywords go to `CSV.write`.
+- `.gpkg`, `.geojson`, `.shp`: the names over a region dimension with the
+  regions' geometries and CRS ([`region_table`](@ref)), written by
+  GeoDataFrames: load it first (`using GeoDataFrames`); see [`save_regions`](@ref).
 
 ```julia
 save_results(r, "run.nc")

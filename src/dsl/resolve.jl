@@ -32,6 +32,7 @@ const _BUILTINS = Dict{Symbol,Any}(
     :vector_sort_order => vector_sort_order, :vector_rank => vector_rank,
     :vector_reorder => vector_reorder, :vector_select => vector_select,
     :allocate_by_priority => allocate_by_priority, :allocate_available => allocate_available,
+    :allocate_land => allocate_land,
     :zidz => pysd_zidz, :xidz => pysd_xidz,
     :At => DimensionalData.At, :Not => DimensionalData.Not, :set => DimensionalData.set,
     :I => LinearAlgebra.I, :inv => LinearAlgebra.inv,

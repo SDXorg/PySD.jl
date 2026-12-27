@@ -140,6 +140,8 @@ function _shape(x, L::Lowering)
             return _union(L.src, (_shape(a, L) for a in args[1:4])...)
         elseif f === allocate_available
             return _allocate_layout(args, L)[1]
+        elseif f === allocate_land
+            return _allocate_land_layout(args, L)[1]
         elseif f === vector_select
             s = _union(L.src, _shape(args[1], L), _shape(args[2], L))
             d = _static_eval(args[3], L)
@@ -395,6 +397,10 @@ function _materialize(x, @nospecialize(S), L)
         k = _dimpos(args[4], S, L)
         r, pp, sp = _materialize_as(args[1], S, L), _materialize_as(args[2], P, L), _materialize_as(args[3], S, L)
         push!(L.pre, :($_allocate_available!($w, $r, $pp, $sp, $(Val(k)))))
+    elseif f === allocate_land
+        layouts = _allocate_land_layout(args, L)
+        srcs = [_materialize_as(a, layouts[i + 1], L) for (i, a) in enumerate(args)]
+        push!(L.pre, :($_allocate_land!($w, $(srcs...))))
     elseif f === vector_select
         U, ks = _select_layout(args, L)
         a, b = _materialize_as(args[1], U, L), _materialize_as(args[2], U, L)
@@ -462,7 +468,23 @@ function _nested_reduction(x, shape, L)
 end
 
 const _VECTOR_FUNCTIONS = (vector_sort_order, vector_rank, vector_reorder, vector_select,
-                           allocate_by_priority, allocate_available)
+                           allocate_by_priority, allocate_available, allocate_land)
+
+# allocate_land(suitability, demand, membership, area): the dimensions of the
+# result, [cell, class], and those each argument is laid out in: [cell, class],
+# [region, class], [region, cell], [cell] (region and cell: the membership's)
+function _allocate_land_layout(args, L)
+    length(args) == 4 || error("$(_where(L.src)): allocate_land(suitability, demand, membership, area)")
+    Sm = _dimvec(_shape(args[3], L))
+    length(Sm) == 2 || error("$(_where(L.src)): allocate_land: the membership is over [region, cell]")
+    region, cell = Sm
+    Ss = _dimvec(_shape(args[1], L))
+    others = [d for d in Ss if _dname(d) !== _dname(cell)]
+    (length(Ss) == 2 && length(others) == 1) ||
+        error("$(_where(L.src)): allocate_land: the suitability is over [$(_dname(cell)), class], not $(_dimstr(Tuple(Ss)))")
+    class = only(others)
+    return (cell, class), (cell, class), (region, class), (region, cell), (cell,)
+end
 
 # ALLOCATE AVAILABLE: the dimensions of the result (the request's, the
 # profiles' other than the profile dimension, the supply's), and those the

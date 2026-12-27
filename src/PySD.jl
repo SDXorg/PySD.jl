@@ -3,6 +3,7 @@ module PySD
 using DataInterpolations
 import Libdl
 import LinearAlgebra
+import SparseArrays
 import NaNMath
 using FunctionWrappers: FunctionWrapper
 using NCDatasets
@@ -91,6 +92,16 @@ export @equations, EquationSet, Model, run_model, Results, StatefulOperator, res
 # Agents.jl's, so the names never clash), for models
 export Simulation, init, step!, solve!, solve, results
 
+# spatial models (src/geo.jl; reading and writing geodata in the extensions
+# for GeoInterface, Rasters and GeoDataFrames)
+export region_dim, region_geometry, region_crs, region_attribute,
+       grid_cells, cell_grid, CellGrid, cell_values, grid_array, time_series,
+       aggregation_matrix, disaggregation_matrix, region_table, check_area, AreaCheck,
+       on_grid, cell_area, zonal_values, region_membership, region_coverage,
+       result_raster, save_rasters, save_regions,
+       focal_matrix, cell_neighbours, shift_matrix, cell_centres, distance_to, region_adjacency,
+       allocate_land
+
 include("libm.jl")
 include("pythonmath.jl")
 include("helpers.jl")
@@ -103,6 +114,7 @@ include("ticks.jl")
 include("dsl/units.jl")
 include("dsl/syntax.jl")
 include("dsl/operators.jl")
+include("geo_allocation.jl")      # (an operator of the equations too)
 include("dsl/history.jl")
 include("dsl/inputs.jl")
 include("dsl/resolve.jl")
@@ -117,8 +129,13 @@ include("dsl/export.jl")
 include("dsl/variables.jl")
 include("dsl/units_check.jl")
 include("dsl/latex.jl")
+include("geo.jl")
+include("geo_neighbours.jl")
 include("precompile.jl")
 
-__init__() = _load_libm()
+function __init__()
+    _load_libm()
+    _register_geo_hints()
+end
 
 end
