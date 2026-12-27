@@ -4,7 +4,9 @@ What changes in each version, newest first.  Each version's
 [release](https://github.com/SDXorg/PySD.jl/releases) has the full notes
 and the tests run before it.
 
-## Unreleased
+## 0.14.2 (2026-12-27)
+
+Models translated for 0.14.0 and 0.14.1 run unchanged: nothing is removed or renamed, and results are the same to the last digit.
 
 ### Added
 
