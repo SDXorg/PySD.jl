@@ -107,6 +107,12 @@ const _REDUCTIONS = Dict{Any,Any}(sum_over => sum!, maximum_over => maximum!,
                                   minimum_over => minimum!, prod_over => prod!)
 const _REDUCE_ALL = Dict{Any,Any}(sum_over => sum, maximum_over => maximum,
                                   minimum_over => minimum, prod_over => prod)
+# Julia's own reductions of a whole array, `sum(x)`: as the *_over ones over
+# all its dimensions, a number
+const _BASE_REDUCE = Dict{Symbol,Any}(:sum => sum_over, :prod => prod_over,
+                                      :maximum => maximum_over, :minimum => minimum_over)
+_base_reduction(f, args, L) = f isa Symbol && haskey(_BASE_REDUCE, f) && length(args) == 1 &&
+    !isempty(_shape(args[1], L))
 
 _fn(x) = x isa QuoteNode ? x.value : x
 
@@ -130,6 +136,8 @@ function _shape(x, L::Lowering)
                 s = _without(s, _dname(e))
             end
             return s
+        elseif _base_reduction(f, args, L)
+            return ()
         elseif f === DimensionalData.set
             return _renamed(_shape(args[1], L), _static_eval.(args[2:end], Ref(L)))
         elseif f === previous || f === vector_sort_order || f === vector_rank
@@ -319,7 +327,8 @@ function _emit(x, @nospecialize(T), L::Lowering)
         return _emit_renamed(x, T, L)
     elseif f === vector_select && isempty(shape)
         return _vector_select_all(args, L)
-    elseif haskey(_REDUCTIONS, f) || f === previous || f === LinearAlgebra.inv || f in _VECTOR_FUNCTIONS ||
+    elseif haskey(_REDUCTIONS, f) || _base_reduction(f, args, L) || f === previous || f === LinearAlgebra.inv ||
+           f in _VECTOR_FUNCTIONS ||
            (f in (:+, :-) && length(args) == 2 && (_isI(args[1]) || _isI(args[2]))) ||
            (f === :* && length(args) == 2 && !isempty(_shape(args[1], L)) && !isempty(_shape(args[2], L)))
         return _emit_materialized(x, shape, T, L)
@@ -444,6 +453,7 @@ _emit_materialized(x, @nospecialize(S), @nospecialize(T), L) = isempty(S) ? _red
 # Python's digits adds as numpy, in memory order, the last dimension fastest)
 function _reduce_scalar(x, L)
     f = _fn(x.args[1])
+    f isa Symbol && haskey(_BASE_REDUCE, f) && (f = _BASE_REDUCE[f])
     haskey(_REDUCE_ALL, f) || error("$(_where(L.src)): can't compute `$x` as a number")
     Sx = _shape(x.args[2], L)
     src = _source(x.args[2], Sx, L)

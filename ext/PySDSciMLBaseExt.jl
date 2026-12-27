@@ -66,7 +66,9 @@ end
 
 Run `model` with a SciML ODE solver instead of Vensim's Euler steps, and save
 every `saveat`, as `run_model(model)`.  `kwargs` go to `solve` (`dt` is Δt
-unless given, `abstol`, `reltol`, …).
+unless given, `abstol`, `reltol`, …).  A method that chooses its own steps
+(most but `Euler()`) takes `dt` as its first step only, and is as accurate as
+its tolerances; `adaptive = false` keeps steps of `dt`.
 
 `Euler()` with steps of Δt gives Vensim's values.  Fixed delays and
 `sample_if_true` move only at the model's ticks, every Δt, whatever the

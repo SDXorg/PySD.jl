@@ -26,9 +26,17 @@ results are the same `Results`:
 using OrdinaryDiffEqLowOrderRK                 # or OrdinaryDiffEq, for all of them
 r = run_model(m, Euler())                      # Vensim's steps, the same values as run_model(m)
 r = run_model(m, Euler(); dt = m.dt / 4)       # smaller steps: is Δt small enough?
-r = run_model(m, RK4())                        # a higher order
+r = run_model(m, RK4(); adaptive = false)      # a higher order, in steps of Δt
+r = run_model(m, RK4(); reltol = 1e-8)         # the same method, its steps chosen to meet the tolerance
 r = run_model(m, BS3(); reltol = 1e-8)         # adaptive steps
 ```
+
+Most SciML methods choose their own steps (all but `Euler()` above): `dt` is
+then only the first step, and their accuracy is the tolerance's, `reltol =
+1e-3` and `abstol = 1e-6` unless given.  Give a tight tolerance, or
+`adaptive = false` for steps of `dt` exactly; comparing a model with a
+reference at the defaults shows differences of about the tolerance, not of
+the method.
 
 Stiff models, with time constants far apart, take a stiff solver, such as
 `Rodas5P()` from OrdinaryDiffEqRosenbrock.

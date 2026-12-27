@@ -26,7 +26,8 @@ m = Model(teacup; time = 0:0.125:30, time_unit = u"minute")
 
 ## Declarations
 
-Every name is declared before it is used, with its unit:
+Every name is declared before it is used, with its unit (a name declared
+without one has none, `NoUnits`):
 
 - `@parameters`: what is known before the run, with its value
   (`k = 0.1, [unit = u"1/yr"]`).  A run can give it another
@@ -79,6 +80,7 @@ Equations use `~`, and any Julia expression on the right:
 | `x(t₀) ~ 1` | the stock's initial value |
 | `y ~ x(t₀)` | the value `x` had at the start (Vensim's `INITIAL`) |
 | `y ~ x(t - 2; init = 0)` | the value `x` had 2 time units ago (`DELAY FIXED`) |
+| `g ~ ∂t(y) / y` | `y`'s rate of change now, for any variable `y` (below) |
 
 `t` is the time, `t₀` the initial time and `Δt` the time step.  `ifelse(c,
 a, b)` is Vensim's `IF THEN ELSE`, and the usual Julia functions (`min`,
@@ -88,6 +90,20 @@ all.
 The order of the equations doesn't matter: `Model` sorts them, and stops with
 an error that names the loop (`a → b → a`) when some depend on each other
 with no stock in between.
+
+`∂t(y)` on the right is `y`'s rate of change now (`∂t(y)[r = At(:a)]` or
+`∂t(y[r = At(:a)])` for a part of an array): for a stock, its rate; for any
+other variable, the derivative of its equation, worked out when the model is
+built by the chain rule, down to the stocks' rates, the time and the
+parameters (whose rate is zero), as ModelingToolkit does.  It is exact, not
+a difference between steps: a growth rate `∂t(population) / population`, or an
+exposure that follows how fast emissions change.  The derivative is a
+variable of its own, `∂t(y)` in the results, with `y`'s unit per time unit.
+PySD.jl differentiates `+`, `-`, `*` (a matrix product too), `/`, `^`, `exp`,
+`log`, `log10`, `sqrt`, `abs`, `sin`, `cos`, `min`, `max`, `ifelse`,
+`sum_over`, `sum`, `previous` and `inv`, element by element as well; through
+other functions, lookups and the operators with memory, write the derivative
+out.
 
 ### Operators with memory
 
@@ -182,7 +198,9 @@ r[:population][end]
   `Not(At(…))` for the rest.  The parts can't overlap: `Model` says which
   equations do.
 - `sum_over(x, d)`, `prod_over`, `maximum_over`, `minimum_over` reduce over
-  a dimension (Vensim's `SUM(x[d!])`); `previous(x, d)` shifts along one;
+  a dimension (Vensim's `SUM(x[d!])`); Julia's `sum(x)`, `prod(x)`,
+  `maximum(x)` and `minimum(x)` over all of them, to a number (`sum(x .* w)`
+  too); `previous(x, d)` shifts along one;
   `vector_sort_order`, `vector_rank`, `vector_reorder` and `vector_select`
   are Vensim's VECTOR functions, `allocate_by_priority` and
   `allocate_available` its ALLOCATE functions ([Vensim functions](@ref)).

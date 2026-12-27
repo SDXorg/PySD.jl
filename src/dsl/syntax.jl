@@ -160,7 +160,8 @@ function _declaration_code(d, kind, decls, loopvars, declared, used, source)
     default = nothing
     if d isa Expr && d.head === :(=)
         lhs, rest = d.args[1], _unblock(d.args[2])
-        if rest isa Expr && rest.head === :tuple && length(rest.args) == 2
+        if rest isa Expr && rest.head === :tuple && length(rest.args) == 2 &&
+           rest.args[2] isa Expr && rest.args[2].head === :vect
             default, meta = rest.args
             d = Expr(:tuple, lhs, meta)
         else
@@ -169,11 +170,12 @@ function _declaration_code(d, kind, decls, loopvars, declared, used, source)
         end
     end
     target, meta = (d isa Expr && d.head === :tuple && length(d.args) == 2) ? (d.args[1], d.args[2]) :
-                   (d, nothing)
-    meta === nothing && error("$(source.file):$(source.line): `$target` has no metadata: " *
-                              "every name is declared with [unit = …]")
+                   (d, Expr(:vect))
     (meta isa Expr && meta.head === :vect) ||
         error("$(source.file):$(source.line): metadata of `$target` must be [key = value, …]")
+    # a name without a unit has none: NoUnits
+    any(m -> m isa Expr && m.head in (:(=), :kw) && m.args[1] === :unit, meta.args) ||
+        (meta = Expr(:vect, Expr(:(=), :unit, NoUnits), meta.args...))
     dims = Any[]
     if target isa Expr && target.head === :ref
         append!(dims, target.args[2:end])

@@ -160,14 +160,15 @@ end
                     end
                     $eqs"""
     @test _build(stock("∂t(x) ~ y\nx(t₀) ~ 1\ny ~ 2")) isa Model
-    @test occursin("has no unit", _build("""@variables begin
-                                               x(t), [description = "no unit"]
-                                           end
-                                           x ~ 1"""))
-    @test occursin("has no metadata", _build("""@variables begin
-                                                  x(t)
-                                              end
-                                              x ~ 1"""))
+    # a name declared without a unit, or without any metadata, has none: NoUnits
+    for decl in ("x(t), [description = \"no unit\"]", "x(t)")
+        m = _build("""@variables begin
+                          $decl
+                      end
+                      x ~ 1""")
+        @test m isa Model
+        @test only(variables(m).unit) == ""
+    end
     @test occursin("`z` is not declared", _build(stock("∂t(x) ~ y\nx(t₀) ~ 1\ny ~ z")))
     @test occursin("no initial value", _build(stock("∂t(x) ~ y\ny ~ 2")))
     @test occursin("has no equation", _build(stock("∂t(x) ~ y\nx(t₀) ~ 1")))
@@ -864,4 +865,181 @@ end
                     end
                     x ~ p1 .* t""")
     @test occursin("`p1`: values of size (2,)", msg)
+end
+
+@testset "DSL: Julia's sum, prod, maximum and minimum of a whole array" begin
+    mod = Module()
+    Core.eval(mod, :(using PySD, DimensionalData))
+    Core.eval(mod, quote
+        const a = Dim{:a}([:a1, :a2, :a3])
+        const b = Dim{:b}([:b1, :b2])
+        reductions = @equations begin
+            @parameters begin
+                x[a, b] = [1.0 2.0; 3.0 4.0; 5.0 6.0]
+                w[a] = [1.0, 0.0, 2.0]
+            end
+            @variables begin
+                s(t)
+                s_over(t)
+                p(t)
+                hi(t)
+                lo(t)
+                weighted(t)
+                scalar(t)
+                grown(t)[a, b]
+            end
+            s ~ sum(x)
+            s_over ~ sum_over(sum_over(x, a), b)
+            p ~ prod(x)
+            hi ~ maximum(x .* w)
+            lo ~ minimum(x .* w)
+            weighted ~ sum(x .* w) / sum(w)       # of an expression, with dimensions of its own
+            scalar ~ sum(2.0)                     # a number: Julia's sum, as before
+            ∂t(grown) ~ x ./ sum(x)
+            grown(t₀) ~ zeros(3, 2)
+        end
+    end)
+    for numerics in (:julia, :python)
+        m = Core.eval(mod, :(Model(reductions; time = 0:1:2, time_unit = u"s", numerics = $(QuoteNode(numerics)))))
+        r = run_model(m)
+        @test r[:s][end] == 21.0 == r[:s_over][end]
+        @test r[:p][end] == 720.0
+        @test r[:hi][end] == 12.0 && r[:lo][end] == 0.0
+        @test r[:weighted][end] ≈ (1 + 2 + 0 + 0 + 10 + 12) / 3
+        @test r[:scalar][end] == 2.0
+        @test parent(r[:grown][end]) ≈ 2 .* [1.0 2.0; 3.0 4.0; 5.0 6.0] ./ 21
+    end
+end
+
+@testset "DSL: the functions for equations with names of their own are exported" begin
+    for f in (:piecewise_linear, :sum_over, :prod_over, :maximum_over, :minimum_over)
+        @test f in names(PySD)
+    end
+    # usable outside @equations: a lookup built by code, then given to a parameter
+    points = [0.0 => 1.0, 10.0 => 3.0]
+    lk = piecewise_linear(points...)
+    @test lk(5.0) == 2.0
+    @test sum_over(DimArray([1.0 2.0; 3.0 4.0], (Dim{:a}([:x, :y]), Dim{:b}([:u, :v]))), Dim{:a}) == DimArray([4.0, 6.0], Dim{:b}([:u, :v]))
+end
+
+@testset "DSL: ∂t(y) of an auxiliary, by the chain rule" begin
+    mod = Module()
+    Core.eval(mod, :(using PySD, DimensionalData))
+    Core.eval(mod, quote
+        const r = Dim{:r}([:north, :south])
+        rates = @equations begin
+            @parameters begin
+                k = 0.1
+                a[r] = [1.0, 2.0]
+                M[r, r] = [0.0 0.5; 0.25 0.0]
+            end
+            @variables begin
+                x(t), [unit = u"m"]
+                y(t), [unit = u"m^2"]
+                z(t)[r]
+                w(t)[r]
+                total(t)
+                q(t)
+                dx(t), [unit = u"m/s"]
+                dy(t), [unit = u"m^2/s"]
+                dz(t)[r]
+                dw(t)[r]
+                dtotal(t)
+                dq(t)
+                dpart(t)
+                grow(t)
+            end
+            ∂t(x) ~ k * x
+            x(t₀) ~ 1
+            y ~ x^2 + 3t              # ∂t(y) = 2 x ∂t(x) + 3
+            z ~ a .* exp.(x) ./ (1 + t)
+            w ~ M * z                 # a matrix product
+            total ~ sum_over(z, r)
+            q ~ max(x, 1.5) + ifelse(t > 2, log(x), 0.0) + sqrt(x) * x(t₀)
+            dx ~ ∂t(x)                # of a stock: its rate
+            dy ~ ∂t(y)
+            dz ~ ∂t(z)
+            dw ~ ∂t(w)
+            dtotal ~ ∂t(total)
+            dq ~ ∂t(q)
+            dpart ~ ∂t(z)[r = At(:south)]
+            ∂t(grow) ~ ∂t(y) / y      # a rate from a rate: grows as y
+            grow(t₀) ~ 1
+        end
+    end)
+    m = Core.eval(mod, :(Model(rates; time = 0:0.01:4, time_unit = u"s")))
+    res = run_model(m)
+    for (i, t) in enumerate(res.time)
+        x = res[:x][i]
+        dx = 0.1x
+        @test res[:dx][i] ≈ dx
+        @test res[:dy][i] ≈ 2x * dx + 3
+        z = [1.0, 2.0] .* exp(x) ./ (1 + t)
+        dz = [1.0, 2.0] .* (exp(x) * dx ./ (1 + t) .- exp(x) ./ (1 + t)^2)
+        @test parent(res[:dz][i]) ≈ dz
+        @test parent(res[:dw][i]) ≈ [0.0 0.5; 0.25 0.0] * dz
+        @test res[:dtotal][i] ≈ sum(dz)
+        @test res[:dpart][i] ≈ dz[2]
+        @test res[:dq][i] ≈ (x >= 1.5 ? dx : 0.0) + (t > 2 ? dx / x : 0.0) + dx / (2sqrt(x))
+    end
+    # the hidden auxiliary is in the results
+    @test res[Symbol("∂t(y)")] == res[:dy]
+    # Euler: grow follows y up to the steps' error (∂t(grow) / grow = ∂t(y) / y)
+    @test res[:grow][end] ≈ res[:y][end] / res[:y][1] rtol = 0.01
+
+    # its unit: the variable's per time unit, and the units add up
+    units = _build("""@parameters begin
+                          k = 0.1, [unit = u"s^-1"]
+                      end
+                      @variables begin
+                          x(t), [unit = u"m"]
+                          a(t), [unit = u"m^2"]
+                          v(t), [unit = u"m^2/s"]
+                      end
+                      ∂t(x) ~ k * x
+                      x(t₀) ~ 1
+                      a ~ x^2
+                      v ~ ∂t(a)""")
+    vs = variables(units)
+    @test vs.unit[findfirst(==(Symbol("∂t(a)")), vs.name)] == "m^2 s^-1"
+    @test isempty(check_units(units))
+    # a second derivative: of the stock's rate
+    acc = _build("""@variables begin
+                        x(t), [unit = NoUnits]
+                        a(t), [unit = NoUnits]
+                    end
+                    ∂t(x) ~ t^2
+                    x(t₀) ~ 0
+                    a ~ ∂t(∂t(x))""")
+    @test run_model(acc)[:a] ≈ 2 .* (0:1:10)
+
+    # what it can't differentiate, it says
+    err(body) = (e = _build(body); e isa Model ? "" : e)
+    @test occursin("doesn't change with time", err("""@parameters begin
+                                                          k = 1, [unit = NoUnits]
+                                                      end
+                                                      @variables begin
+                                                          y(t), [unit = NoUnits]
+                                                      end
+                                                      y ~ ∂t(k)"""))
+    @test occursin("not supported yet", err("""@variables begin
+                                                   x(t), [unit = NoUnits]
+                                                   s(t), [unit = NoUnits]
+                                                   y(t), [unit = NoUnits]
+                                               end
+                                               x ~ t
+                                               s ~ smooth(x, 2)
+                                               y ~ ∂t(s)"""))
+    @test occursin("write the derivative of `tanh` out", err("""@variables begin
+                                                                    x(t), [unit = NoUnits]
+                                                                    y(t), [unit = NoUnits]
+                                                                end
+                                                                x ~ tanh(t)
+                                                                y ~ ∂t(x)"""))
+    @test occursin("a loop through ∂t", err("""@variables begin
+                                                   x(t), [unit = NoUnits]
+                                                   y(t), [unit = NoUnits]
+                                               end
+                                               x ~ t + y
+                                               y ~ ∂t(x)"""))
 end

@@ -81,12 +81,15 @@ export PythonMath,
        pysd_sampled, pysd_tick_time, pysd_record!, pysd_ticks_callback, pysd_free_ticks!,
        pysd_tick_uniform, pysd_tick_normal, pysd_tick_exponential
 
-# the DSL (src/dsl).  The functions for equations (smooth, sum_over, …) are
-# found by @equations without being exported; new stateful operators extend
-# PySD.nstates, PySD.initial_states, PySD.rates! and PySD.output.
+# the DSL (src/dsl).  The functions for equations (smooth, previous, data, …)
+# are found by @equations without being exported; those with names no other
+# package uses (piecewise_linear, sum_over, …) are exported too, for code
+# outside the equations.  New stateful operators extend PySD.nstates,
+# PySD.initial_states, PySD.rates! and PySD.output.
 export @equations, EquationSet, Model, run_model, Results, StatefulOperator, results_table,
        select_variables, select_times, dimarrays, excel, check_units, variables,
-       series_file, @precompile_model, @u_str, NoUnits, PySDUnits
+       series_file, @precompile_model, @u_str, NoUnits, PySDUnits,
+       piecewise_linear, sum_over, prod_over, maximum_over, minimum_over
 
 # a run step by step: CommonSolve's functions (the same as SciML's and
 # Agents.jl's, so the names never clash), for models
@@ -119,6 +122,7 @@ include("dsl/history.jl")
 include("dsl/inputs.jl")
 include("dsl/resolve.jl")
 include("dsl/build.jl")
+include("dsl/derivatives.jl")
 include("dsl/lower.jl")
 include("dsl/numerics.jl")
 include("dsl/codegen.jl")
