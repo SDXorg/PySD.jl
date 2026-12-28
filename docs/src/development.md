@@ -37,6 +37,18 @@ examples run while it builds, so a change that breaks one fails the build.
 On GitHub, every push to `main` publishes it as the development version,
 and every release tag as that version and `stable`.
 
+## Releasing a version
+
+1. A pull request sets `version` in `Project.toml` and turns NEWS's
+   "Unreleased" into "## X.Y.Z (date)"; merge it once CI passes.
+2. Tag and release its merge commit (`gh release create vX.Y.Z --target <commit>`,
+   with the NEWS section as the notes): the documentation of the tag is
+   published as that version and `stable`.
+3. Register it in Julia's General registry: comment `@JuliaRegistrator register`
+   on that commit on GitHub.  A new version is merged after the registry's
+   checks (a new package waits three days); TagBot then finds the tag already
+   made and does nothing (it tags the versions registered without one).
+
 ## Version compatibility
 
 Generated models embed the PySD.jl version they were translated against.
