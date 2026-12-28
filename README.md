@@ -20,11 +20,8 @@ PySD.jl isn't in Julia's General registry yet.  Install it from GitHub:
 
 ```julia
 using Pkg
-Pkg.develop(url = "https://github.com/SDXorg/PySD.jl")
+Pkg.add(url = "https://github.com/SDXorg/PySD.jl")
 ```
-
-(`Pkg.add(url = …)` doesn't work: it can't clone the test models' git
-submodule.)
 
 ## A first model
 
@@ -65,9 +62,12 @@ run_model(m; params = (; k = 0.2))      # again, with another rate: nothing comp
 ## Running the tests
 
 ```sh
-git submodule update --init test/test-models
 julia --project -e 'using Pkg; Pkg.test()'
 ```
+
+The first run downloads the reference models of
+[SDXorg/test-models](https://github.com/SDXorg/test-models), at the commit
+`Artifacts.toml` pins.
 
 More in [Development](https://sdxorg.github.io/PySD.jl/stable/development/).
 

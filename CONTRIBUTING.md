@@ -30,15 +30,16 @@ it.
 Fork the repository, then:
 
 ```sh
-git clone --recurse-submodules https://github.com/<you>/PySD.jl
+git clone https://github.com/<you>/PySD.jl
 cd PySD.jl
 julia --project -e 'using Pkg; Pkg.instantiate()'
 ```
 
-`--recurse-submodules` fetches [SDXorg/test-models](https://github.com/SDXorg/test-models)
-into `test/test-models`: the Vensim models and outputs the tests compare
-against.  In a clone without it, run `git submodule update --init
-test/test-models`.
+The tests compare against the models and outputs of
+[SDXorg/test-models](https://github.com/SDXorg/test-models), at the commit
+`Artifacts.toml` pins: the first test run downloads them.  A change that
+needs newer test models moves the pin (`julia test/update_test_models.jl`) in
+the same pull request.
 
 ## Running the tests
 

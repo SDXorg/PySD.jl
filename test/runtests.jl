@@ -1,5 +1,6 @@
 using PySD
 using Test
+using LazyArtifacts
 using Aqua
 using NCDatasets
 using Symbolics: Symbolics   # loads PySDSymbolicsExt (what MTK models need)
@@ -12,11 +13,18 @@ symbolic_at(e, vals::Pair...) = Symbolics.value(
     pkgversion(Symbolics) >= v"7" ? Symbolics.substitute(e, Dict(vals...); fold = Val(true)) :
                                     Symbolics.substitute(e, Dict(vals...)))
 
-# SDXorg/test-models (git submodule test/test-models, or PYSD_TEST_MODELS)
-const TEST_MODELS = get(ENV, "PYSD_TEST_MODELS", joinpath(@__DIR__, "test-models", "tests"))
+# SDXorg/test-models, at the commit Artifacts.toml pins (a lazy artifact:
+# downloaded once, by the tests; test/update_test_models.jl moves the pin), or
+# another checkout's `tests` folder in PYSD_TEST_MODELS
+const TEST_MODELS = get(ENV, "PYSD_TEST_MODELS") do
+    root = artifact"test_models"
+    joinpath(root, only(readdir(root)), "tests")      # the archive's one folder
+end
 const HAS_TEST_MODELS = isdir(TEST_MODELS)
-HAS_TEST_MODELS || @warn "test-models not found at $TEST_MODELS: reference tests skipped " *
-                         "(run `git submodule update --init` or set PYSD_TEST_MODELS)"
+if !HAS_TEST_MODELS
+    msg = "test-models not found at $TEST_MODELS (PYSD_TEST_MODELS)"
+    get(ENV, "CI", "") == "true" ? error(msg) : @warn "$msg: reference tests skipped"
+end
 
 """
     vensim_output(folder) -> (t, col, t_ref) -> value

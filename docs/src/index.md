@@ -26,12 +26,9 @@ PySD.jl isn't in Julia's General registry yet.  Install it from GitHub:
 
 ```julia
 using Pkg
-Pkg.develop(url = "https://github.com/SDXorg/PySD.jl")
+Pkg.add(url = "https://github.com/SDXorg/PySD.jl")               # main
+Pkg.add(url = "https://github.com/SDXorg/PySD.jl", rev = "v0.14.3") # a release
 ```
-
-`Pkg.develop` clones the repository (into `~/.julia/dev/PySD`, on `main`;
-`git checkout v0.3.2` there for a release).  `Pkg.add(url = …)` doesn't work:
-it can't clone the test models' git submodule.
 
 ## A first model
 

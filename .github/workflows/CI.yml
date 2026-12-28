@@ -19,8 +19,6 @@ jobs:
         version: ['1.10', '1']
     steps:
       - uses: actions/checkout@v7
-        with:
-          submodules: true  # test/test-models (SDXorg/test-models)
       - uses: julia-actions/setup-julia@v3
         with:
           version: ${{ matrix.version }}
@@ -52,8 +50,6 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v7
-        with:
-          submodules: true
       - uses: julia-actions/setup-julia@v3
         with:
           version: '1.10'
