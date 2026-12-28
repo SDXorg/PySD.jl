@@ -89,6 +89,27 @@ end
         @test r[:stepped][end] ≈ 2.0 atol = 1e-12
         @test r[:pulsed][end] ≈ 1.0 atol = 1e-12
     end
+    # only the switches see the time before the tick: the rest of the
+    # equations the time itself, so RK4 integrates t exactly (x = t^2 / 2), and
+    # the step at t = 4 turns on at the tick
+    both = Model(@equations begin
+        @variables begin
+            x(t)
+            y(t)
+        end
+        ∂t(x) ~ t
+        x(t₀) ~ 0
+        ∂t(y) ~ ifelse(t >= 4, 1.0, 0.0)
+        y(t₀) ~ 0
+    end; time = 0:1:10, time_unit = u"s")
+    r = run_model(both, RK4(); adaptive = false)
+    @test r[:x] ≈ r.time .^ 2 ./ 2 rtol = 1e-14
+    @test r[:y] ≈ max.(r.time .- 4, 0) atol = 1e-14
+    c = PySD.Clock(0.0, 1.0)
+    @test PySD._switch_time(c, 2.5) == 2.5
+    c.left = 2.99999
+    @test PySD._switch_time(c, 3.0) == 2.99999
+
     # what can't be made exact is named in a warning, but not for Vensim's Euler steps
     s = _dsl("stepwise")
     @test_logs run_model(s, Euler())

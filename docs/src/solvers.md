@@ -133,9 +133,11 @@ documented, so it can't be reproduced.
 any solver evaluates them where it is.  A model that has them also stops at
 every tick, so a switch at a tick falls between two of the solver's steps.
 A step that ends at a tick, before the callback has moved to it (Runge-Kutta's
-last stage), sees the time just before the tick: a switch there changes the
-rates from that tick on, exactly.  (Without this, RK4 would turn it on a
-sixth of a step early.)
+last stage), shows its switches the time just before the tick: a switch there
+changes the rates from that tick on, exactly.  (Without this, RK4 would turn
+it on a sixth of a step early.)  The rest of the equations see the time
+itself, so the smooth functions of the time are integrated to the method's
+accuracy.
 
 A switch between two ticks (`STEP` at 2.3 with Δt = 1) is where it is written.
 Vensim's Euler switches at the next tick (3).

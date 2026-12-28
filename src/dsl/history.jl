@@ -18,8 +18,15 @@ mutable struct Clock
     dt::Float64
     tick::Int                    # -1: the tick is the time's
     held::Bool                   # between ticks: samples hold what their tick set
+    left::Float64                # NaN, or the time the switches see (just before a tick)
 end
-Clock(t0, dt) = Clock(t0, dt, -1, false)
+Clock(t0, dt) = Clock(t0, dt, -1, false, NaN)
+
+# The time a switch on the time sees (t ≥ 2015, STEP, PULSE, …): just before
+# the next tick while the rates are evaluated there before the tick (Runge-
+# Kutta's last stage, see LeftOfTicks); the time itself otherwise.  The rest of
+# the equations see the time itself.
+_switch_time(c::Clock, t) = isnan(c.left) ? t : oftype(t, c.left)
 
 # (from the time: the last tick at or before t, as the values hold until the next)
 _step(c::Clock, t) = c.tick >= 0 ? c.tick : floor(Int, (t - c.t0) / c.dt + 1e-9)

@@ -4,6 +4,17 @@ What changes in each version, newest first.  Each version's
 [release](https://github.com/SDXorg/PySD.jl/releases) has the full notes
 and the tests run before it.
 
+## Unreleased
+
+### Fixed
+
+- In a model with switches on the time (`t ≥ 2015`, STEP, PULSE, …), a
+  Runge-Kutta step ending at a tick evaluated the whole model at a time up to
+  1e-5 before the tick, so that the switches there wouldn't turn on early;
+  now only the switches see that time, and the rest of the equations the time
+  itself. Smooth functions of the time had an error of that order per step
+  (RK4 integrating `∂t(x) ~ t` was off by 1.7e-5 over 10 steps; now exact).
+
 ## 0.14.4 (2026-12-28)
 
 ### Added
