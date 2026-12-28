@@ -160,15 +160,15 @@ end
                     end
                     $eqs"""
     @test _build(stock("∂t(x) ~ y\nx(t₀) ~ 1\ny ~ 2")) isa Model
-    # a name declared without a unit, or without any metadata, has none: NoUnits
-    for decl in ("x(t), [description = \"no unit\"]", "x(t)")
-        m = _build("""@variables begin
-                          $decl
-                      end
-                      x ~ 1""")
-        @test m isa Model
-        @test only(variables(m).unit) == ""
-    end
+    # every name is declared with its unit (NoUnits for none)
+    @test occursin("has no unit", _build("""@variables begin
+                                               x(t), [description = "no unit"]
+                                           end
+                                           x ~ 1"""))
+    @test occursin("has no metadata", _build("""@variables begin
+                                                   x(t)
+                                               end
+                                               x ~ 1"""))
     @test occursin("`z` is not declared", _build(stock("∂t(x) ~ y\nx(t₀) ~ 1\ny ~ z")))
     @test occursin("no initial value", _build(stock("∂t(x) ~ y\ny ~ 2")))
     @test occursin("has no equation", _build(stock("∂t(x) ~ y\nx(t₀) ~ 1")))
@@ -875,18 +875,18 @@ end
         const b = Dim{:b}([:b1, :b2])
         reductions = @equations begin
             @parameters begin
-                x[a, b] = [1.0 2.0; 3.0 4.0; 5.0 6.0]
-                w[a] = [1.0, 0.0, 2.0]
+                x[a, b] = [1.0 2.0; 3.0 4.0; 5.0 6.0], [unit = NoUnits]
+                w[a] = [1.0, 0.0, 2.0], [unit = NoUnits]
             end
             @variables begin
-                s(t)
-                s_over(t)
-                p(t)
-                hi(t)
-                lo(t)
-                weighted(t)
-                scalar(t)
-                grown(t)[a, b]
+                s(t), [unit = NoUnits]
+                s_over(t), [unit = NoUnits]
+                p(t), [unit = NoUnits]
+                hi(t), [unit = NoUnits]
+                lo(t), [unit = NoUnits]
+                weighted(t), [unit = NoUnits]
+                scalar(t), [unit = NoUnits]
+                grown(t)[a, b], [unit = NoUnits]
             end
             s ~ sum(x)
             s_over ~ sum_over(sum_over(x, a), b)
@@ -929,25 +929,25 @@ end
         const r = Dim{:r}([:north, :south])
         rates = @equations begin
             @parameters begin
-                k = 0.1
-                a[r] = [1.0, 2.0]
-                M[r, r] = [0.0 0.5; 0.25 0.0]
+                k = 0.1, [unit = NoUnits]
+                a[r] = [1.0, 2.0], [unit = NoUnits]
+                M[r, r] = [0.0 0.5; 0.25 0.0], [unit = NoUnits]
             end
             @variables begin
                 x(t), [unit = u"m"]
                 y(t), [unit = u"m^2"]
-                z(t)[r]
-                w(t)[r]
-                total(t)
-                q(t)
+                z(t)[r], [unit = NoUnits]
+                w(t)[r], [unit = NoUnits]
+                total(t), [unit = NoUnits]
+                q(t), [unit = NoUnits]
                 dx(t), [unit = u"m/s"]
                 dy(t), [unit = u"m^2/s"]
-                dz(t)[r]
-                dw(t)[r]
-                dtotal(t)
-                dq(t)
-                dpart(t)
-                grow(t)
+                dz(t)[r], [unit = NoUnits]
+                dw(t)[r], [unit = NoUnits]
+                dtotal(t), [unit = NoUnits]
+                dq(t), [unit = NoUnits]
+                dpart(t), [unit = NoUnits]
+                grow(t), [unit = NoUnits]
             end
             ∂t(x) ~ k * x
             x(t₀) ~ 1
@@ -1036,6 +1036,26 @@ end
                                                end
                                                x ~ t + y
                                                y ~ ∂t(x)"""))
+    # the loop named, through an auxiliary and a stock's rate
+    msg = err("""@variables begin
+                     s(t), [unit = NoUnits]
+                     a(t), [unit = NoUnits]
+                     b(t), [unit = NoUnits]
+                 end
+                 ∂t(s) ~ b
+                 s(t₀) ~ 0
+                 a ~ s + t
+                 b ~ ∂t(∂t(a))""")
+    @test occursin("a loop through ∂t", msg) && occursin("`a` → `s` → `b` → `a`", msg)
+    # high derivatives without a loop: no limit on the order (∂t(x) = t^9)
+    ninth = _build("""@variables begin
+                          x(t), [unit = NoUnits]
+                          d9(t), [unit = NoUnits]
+                      end
+                      ∂t(x) ~ t^9
+                      x(t₀) ~ 0
+                      d9 ~ ∂t(∂t(∂t(∂t(∂t(∂t(∂t(∂t(∂t(x)))))))))""")
+    @test run_model(ninth)[:d9] ≈ 362880 .* (0:1:10)
 end
 
 # functions with no rule of their own: ForwardDiff, or a method by hand
@@ -1055,20 +1075,20 @@ end
         const r = Dim{:r}([:a, :b])
         fns = @equations begin
             @parameters begin
-                k = 0.5
-                start = 1.1                   # not on a time step: no tie in max
-                slopes[r] = [2.0, 3.0]
+                k = 0.5, [unit = NoUnits]
+                start = 1.1, [unit = NoUnits]                   # not on a time step: no tie in max
+                slopes[r] = [2.0, 3.0], [unit = NoUnits]
             end
             @variables begin
-                x(t)
-                y(t)
-                z(t)[r]
-                h(t)
-                th(t)
-                dy(t)
-                dz(t)[r]
-                dh(t)
-                dth(t)
+                x(t), [unit = NoUnits]
+                y(t), [unit = NoUnits]
+                z(t)[r], [unit = NoUnits]
+                h(t), [unit = NoUnits]
+                th(t), [unit = NoUnits]
+                dy(t), [unit = NoUnits]
+                dz(t)[r], [unit = NoUnits]
+                dh(t), [unit = NoUnits]
+                dth(t), [unit = NoUnits]
             end
             ∂t(x) ~ k * x
             x(t₀) ~ 1

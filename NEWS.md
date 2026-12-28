@@ -4,6 +4,29 @@ What changes in each version, newest first.  Each version's
 [release](https://github.com/SDXorg/PySD.jl/releases) has the full notes
 and the tests run before it.
 
+## Unreleased
+
+### Changed
+
+- Every name is declared with its unit again, `[unit = NoUnits]` for one
+  without: 0.14.3 made a missing unit `NoUnits`, and a model written since
+  without units now says which name has none ("has no unit", "has no
+  metadata"), as up to 0.14.2.
+
+### Fixed
+
+- In a model with switches on the time (`t ≥ 2015`, STEP, PULSE, …), a
+  Runge-Kutta step ending at a tick evaluated the whole model at a time up to
+  1e-5 before the tick, so that the switches there wouldn't turn on early;
+  now only the switches see that time, and the rest of the equations the time
+  itself. Smooth functions of the time had an error of that order per step
+  (RK4 integrating `∂t(x) ~ t` was off by 1.7e-5 over 10 steps; now exact).
+- A switch broadcast over an array (`t .>= start`) turns on ticks, as a scalar
+  one does: with RK4 it turned on a sixth of a step early.
+- A loop through ∂t (a variable that depends on its own rate of change) is
+  found from what each derivative needs, and the error names it
+  (`a` → `s` → `b` → `a`); there is no limit on a derivative's order (it was 8).
+
 ## 0.14.4 (2026-12-28)
 
 ### Added

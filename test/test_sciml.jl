@@ -89,6 +89,52 @@ end
         @test r[:stepped][end] ≈ 2.0 atol = 1e-12
         @test r[:pulsed][end] ≈ 1.0 atol = 1e-12
     end
+    # only the switches see the time before the tick: the rest of the
+    # equations the time itself, so RK4 integrates t exactly (x = t^2 / 2), and
+    # the step at t = 4 turns on at the tick
+    both = Model(@equations begin
+        @variables begin
+            x(t), [unit = NoUnits]
+            y(t), [unit = NoUnits]
+        end
+        ∂t(x) ~ t
+        x(t₀) ~ 0
+        ∂t(y) ~ ifelse(t >= 4, 1.0, 0.0)
+        y(t₀) ~ 0
+    end; time = 0:1:10, time_unit = u"s")
+    r = run_model(both, RK4(); adaptive = false)
+    @test r[:x] ≈ r.time .^ 2 ./ 2 rtol = 1e-14
+    @test r[:y] ≈ max.(r.time .- 4, 0) atol = 1e-14
+    # which uses of the time are switches: calls, broadcasts, chained
+    # comparisons; not a function passed to another one
+    sw = Expr(:call, PySD._switch_time, :(p.clock), :t)
+    @test PySD._left_switches(:(t >= 4)) == Expr(:call, :>=, sw, 4)
+    @test PySD._left_switches(:(t .>= x)) == Expr(:call, :.>=, sw, :x)
+    @test PySD._left_switches(Expr(:call, PySD._bc, >=, :t, :x)) == Expr(:call, PySD._bc, >=, sw, :x)
+    @test PySD._left_switches(:(1 < t <= 5)) == Expr(:comparison, 1, :<, sw, :<=, 5)
+    @test PySD._left_switches(:(floor(t) + t)) == Expr(:call, :+, Expr(:call, :floor, sw), :t)
+    @test PySD._left_switches(:(apply(round, t))) == :(apply(round, t))
+    @test PySD._left_switches(:((>=).(t, x))) == Expr(:., :>=, Expr(:tuple, sw, :x))
+    @test PySD._left_switches(:(pysd_step(t, 1, 4) * t)) == Expr(:call, :*, Expr(:call, :pysd_step, sw, 1, 4), :t)
+    # a switch on an array of start times, at ticks: exact too
+    r = Dim{:r}([:a, :b])
+    starts = Model(@equations begin
+        @parameters begin
+            start[r] = [2.0, 3.0], [unit = NoUnits]
+        end
+        @variables begin
+            y(t)[r], [unit = NoUnits]
+        end
+        ∂t(y) ~ (t .>= start) .* 1.0
+        y(t₀) ~ 0.0
+    end; time = 0:1:10, time_unit = u"s")
+    ys = run_model(starts, RK4(); adaptive = false)[:y]
+    @test parent(ys[end]) ≈ [8.0, 7.0] atol = 1e-14
+    c = PySD.Clock(0.0, 1.0)
+    @test PySD._switch_time(c, 2.5) == 2.5
+    c.left = 2.99999
+    @test PySD._switch_time(c, 3.0) == 2.99999
+
     # what can't be made exact is named in a warning, but not for Vensim's Euler steps
     s = _dsl("stepwise")
     @test_logs run_model(s, Euler())

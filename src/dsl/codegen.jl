@@ -270,6 +270,38 @@ function _dynamic_order(vars, byname, ops)
     return _toposort(nodes, deps)
 end
 
+# In the rates, the switches on the time (comparisons, floor, mod, …, STEP,
+# PULSE, PULSE TRAIN) read it through _switch_time: just before the next tick
+# when the solver evaluates there before the tick (Runge-Kutta's last stage;
+# LeftOfTicks in PySDSciMLBaseExt), so a switch at a tick turns on at it.  The
+# rest of the equations, the smooth functions of the time, read the time itself.
+const _SWITCH_FNS = (:<, :>, :<=, :>=, :≤, :≥, :(==), :(!=), :≠, :isequal,
+                     :floor, :ceil, :round, :trunc, :rem, :mod, :pysd_quantum,
+                     :pysd_pulse, :pysd_pulse_train, :pysd_step)
+_switch_name(f::Symbol) = (s = string(f); length(s) > 1 && s[1] == '.' ? Symbol(s[2:end]) : f)
+_switch_name(f::Function) = nameof(f)
+_switch_name(f::GlobalRef) = f.name
+_switch_name(f::QuoteNode) = _switch_name(f.value)
+_switch_name(@nospecialize(f)) = nothing
+_is_switch(@nospecialize(f)) = _switch_name(f) in _SWITCH_FNS
+# the broadcasts the equations are lowered with: _bc(f, args…) (by dimension
+# name), or Base's broadcast(f, args…) and broadcasted(f, args…)
+_is_broadcast(@nospecialize(g)) = g === _bc || _switch_name(g) in (:_bc, :broadcast, :broadcasted)
+_left_t(@nospecialize(x)) = x === :t ? Expr(:call, _switch_time, :(p.clock), :t) :
+                            x isa Expr ? Expr(x.head, map(_left_t, x.args)...) : x
+function _left_switches(@nospecialize(x))
+    x isa Expr || return x
+    # f(…) a switch, a broadcast of one, or a chained comparison; a switch only
+    # passed to another function (g(round, t)) is that function's business
+    if (x.head === :call && (_is_switch(x.args[1]) ||
+                             (length(x.args) > 1 && _is_broadcast(x.args[1]) && _is_switch(x.args[2])))) ||
+       (x.head === :. && length(x.args) == 2 && _is_switch(x.args[1])) ||        # f.(args…)
+       x.head === :comparison
+        return _left_t(x)
+    end
+    return Expr(x.head, map(_left_switches, x.args)...)
+end
+
 function _rhs_code(vars, ops, statevec, L::Lowering, mode)
     units = Any[]
     for n in _dynamic_order(vars, L.byname, ops)
@@ -311,6 +343,7 @@ function _rhs_code(vars, ops, statevec, L::Lowering, mode)
             :($rates!(view(du, $(o.range)), $(QuoteNode(o.op)), $(Symbol("s", k)), $(_opargs(o, L)...))) :
             :($_op_rates!($(_opstates(o, :du)), $(QuoteNode(o.op)), $(Symbol("s", k)), $(_opargs(o, L)...)))))
     end
+    units = map(_left_switches, units)
     return _split(units, :(return nothing), (:du, :u, :p, :t), vars, ops, statevec, :u)
 end
 

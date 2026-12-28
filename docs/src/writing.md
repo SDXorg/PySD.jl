@@ -26,8 +26,8 @@ m = Model(teacup; time = 0:0.125:30, time_unit = u"minute")
 
 ## Declarations
 
-Every name is declared before it is used, with its unit (a name declared
-without one has none, `NoUnits`):
+Every name is declared before it is used, with its unit (`NoUnits` for a
+name without one):
 
 - `@parameters`: what is known before the run, with its value
   (`k = 0.1, [unit = u"1/yr"]`).  A run can give it another
@@ -64,7 +64,7 @@ using DataFrames
 DataFrame(variables(m))
 ```
 
-Names without a unit are `NoUnits`.  Units are
+Units are
 [Unitful.jl](https://github.com/PainterQubits/Unitful.jl)'s (`u"kg/yr"`), and
 a model can declare its own (`@unit case "case" Case 1 false` in a module,
 registered with `Unitful.register`).
@@ -110,12 +110,12 @@ using PySD
 ramp(t, start, slope) = max(t - start, 0) * slope
 m = Model(@equations begin
     @parameters begin
-        start = 2
-        slope = 0.5
+        start = 2, [unit = NoUnits]
+        slope = 0.5, [unit = NoUnits]
     end
     @variables begin
-        r(t)
-        dr(t)
+        r(t), [unit = NoUnits]
+        dr(t), [unit = NoUnits]
     end
     r ~ ramp(t, start, slope)
     dr ~ ∂t(r)               # slope after the start, 0 before
@@ -124,7 +124,9 @@ end; time = 0:1:5, time_unit = u"yr")
 
 [`PySD.partial_derivative`](@ref) is what it computes, the derivative by one
 argument; a method of it for a function gives that function's by hand.
-Through lookups and the operators with memory, write the derivative out.
+Through lookups and the operators with memory, write the derivative out.  A
+variable whose derivative needs its own rate of change (`y ~ ∂t(x)` with
+`x ~ t + y`) is an error that names the loop.
 
 ### Operators with memory
 

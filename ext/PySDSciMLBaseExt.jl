@@ -100,9 +100,10 @@ _ticks(m::Model) = (m.t0 + k * m.dt for k in 1:round(Int, (m.tf - m.t0) / m.dt))
 
 # The rates as the solver calls them.  A step ending at the next tick, before
 # the callback has moved to it, evaluates there (Runge-Kutta's last stage):
-# it is still the step before the tick, so it sees the time just before, as
-# the rest of the step (a switch at the tick is not on yet).  The time goes
-# back by more than SMALL_VENSIM, which PULSE TRAIN allows for.
+# it is still the step before the tick, so its switches on the time see the
+# time just before (a switch at the tick is not on yet), back by more than
+# SMALL_VENSIM, which PULSE TRAIN allows for.  The rest of the equations see
+# the time itself (PySD._switch_time).
 struct LeftOfTicks{F}
     rhs!::F
 end
@@ -110,7 +111,12 @@ function (r::LeftOfTicks)(du, u, p, t)
     c = p.clock
     if c.tick >= 0
         next = c.t0 + (c.tick + 1) * c.dt
-        t >= next - 1e-9 * c.dt && (t = next - min(1e-5, c.dt / 100))
+        if t >= next - 1e-9 * c.dt
+            c.left = next - min(1e-5, c.dt / 100)
+            r.rhs!(du, u, p, t)
+            c.left = NaN
+            return nothing
+        end
     end
     return r.rhs!(du, u, p, t)
 end
@@ -185,6 +191,10 @@ function _scan!(found, ex)
     ex isa Expr || return
     if ex.head === :call
         f, args = ex.args[1], ex.args[2:end]
+        # (a broadcast of one: _bc(f, args…), f a function; PySD._is_switch, as the rates read them)
+        if PySD._is_broadcast(f) && !isempty(args) && PySD._is_switch(args[1])
+            f, args = PySD._switch_name(args[1]), args[2:end]
+        end
         f in _EQUALS && any(_has_t, args) && push!(found, :equals)
         ((f in _SWITCHES && any(_has_t, args)) || f in _SWITCH_CALLS) && push!(found, :switch)
         for a in args
