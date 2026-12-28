@@ -1030,16 +1030,68 @@ end
                                                x ~ t
                                                s ~ smooth(x, 2)
                                                y ~ ∂t(s)"""))
-    @test occursin("write the derivative of `tanh` out", err("""@variables begin
-                                                                    x(t), [unit = NoUnits]
-                                                                    y(t), [unit = NoUnits]
-                                                                end
-                                                                x ~ tanh(t)
-                                                                y ~ ∂t(x)"""))
     @test occursin("a loop through ∂t", err("""@variables begin
                                                    x(t), [unit = NoUnits]
                                                    y(t), [unit = NoUnits]
                                                end
                                                x ~ t + y
                                                y ~ ∂t(x)"""))
+end
+
+# functions with no rule of their own: ForwardDiff, or a method by hand
+ramp_up(t, start, slope) = max(t - start, 0.0) * slope
+const _HAND_CALLS = Ref(0)
+hand(t, k) = k * t^3
+function PySD.partial_derivative(::typeof(hand), i, t, k)
+    _HAND_CALLS[] += 1
+    return i == 1 ? 3k * t^2 : t^3
+end
+
+@testset "DSL: ∂t(y) through any function: by ForwardDiff, or a method by hand" begin
+    mod = Module()
+    Core.eval(mod, :(using PySD, DimensionalData))
+    Core.eval(mod, :(ramp_up = $ramp_up; hand = $hand))
+    Core.eval(mod, quote
+        const r = Dim{:r}([:a, :b])
+        fns = @equations begin
+            @parameters begin
+                k = 0.5
+                start = 1.1                   # not on a time step: no tie in max
+                slopes[r] = [2.0, 3.0]
+            end
+            @variables begin
+                x(t)
+                y(t)
+                z(t)[r]
+                h(t)
+                th(t)
+                dy(t)
+                dz(t)[r]
+                dh(t)
+                dth(t)
+            end
+            ∂t(x) ~ k * x
+            x(t₀) ~ 1
+            y ~ ramp_up(t, start, x)          # a function of time and of a stock
+            z ~ ramp_up.(t, start, slopes)    # element by element
+            h ~ hand(t, x)
+            th ~ tanh(x)
+            dy ~ ∂t(y)
+            dz ~ ∂t(z)
+            dh ~ ∂t(h)
+            dth ~ ∂t(th)
+        end
+    end)
+    m = Core.eval(mod, :(Model(fns; time = 0:0.25:3, time_unit = u"s")))
+    _HAND_CALLS[] = 0
+    res = run_model(m)
+    @test _HAND_CALLS[] > 0               # the method by hand is the one used
+    for (i, t) in enumerate(res.time)
+        x = res[:x][i]
+        dx = 0.5x
+        @test res[:dy][i] ≈ (t > 1.1 ? x + (t - 1.1) * dx : 0.0)
+        @test parent(res[:dz][i]) ≈ (t > 1.1 ? [2.0, 3.0] : [0.0, 0.0])
+        @test res[:dh][i] ≈ 3x * t^2 + t^3 * dx
+        @test res[:dth][i] ≈ (1 - tanh(x)^2) * dx
+    end
 end

@@ -8,6 +8,7 @@ DataAPI = "9a962f9c-6df0-11e9-0e5d-c546b8b5ee8a"
 DataInterpolations = "82cc6244-b520-54b8-b5a6-8a565e85f1d0"
 DelimitedFiles = "8bb1440f-4735-579b-a4ab-409b98df4dab"
 DimensionalData = "0703355e-b756-11e9-17c0-8b28908087d0"
+ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
 FunctionWrappers = "069b7b12-0de2-55c6-9aab-29f3d0a68a2e"
 LibXLS = "221edcab-ec84-5148-84a2-7385855c517f"
 Libdl = "8f399da3-3557-5675-b5ff-fb832c97cbdb"
@@ -98,7 +99,6 @@ Agents = "46ada45e-f475-11e8-01d0-f70cc89e6671"
 Aqua = "4c88cf16-eb10-579e-8560-4a9242c79595"
 ArchGDAL = "c9ce4bd3-c3d5-55b8-8973-c0e20141b8c3"
 CSV = "336ed68f-0bac-5ca0-87d4-7b16caf5d00b"
-ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
 GeoDataFrames = "62cb38b5-d8d2-4862-a48e-6a340996859f"
 GeoInterface = "cf35fbd7-0cd7-5166-be24-54bfbe79505f"
 GeoJSON = "61d90e0f-e114-555e-ac52-39dfb47a3ef9"
@@ -115,4 +115,4 @@ Symbolics = "0c5d862f-8b57-4792-8d23-62f2024744c7"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [targets]
-test = ["Agents", "Aqua", "ArchGDAL", "CSV", "ForwardDiff", "GeoDataFrames", "GeoInterface", "GeoJSON", "GeometryOps", "Latexify", "Measurements", "NearestNeighbors", "OrdinaryDiffEqLowOrderRK", "Parquet2", "Rasters", "SciMLBase", "Statistics", "Symbolics", "Test"]
+test = ["Agents", "Aqua", "ArchGDAL", "CSV", "GeoDataFrames", "GeoInterface", "GeoJSON", "GeometryOps", "Latexify", "Measurements", "NearestNeighbors", "OrdinaryDiffEqLowOrderRK", "Parquet2", "Rasters", "SciMLBase", "Statistics", "Symbolics", "Test"]
