@@ -2,17 +2,28 @@
 
 ## Running the tests
 
-The tests use the reference models of [SDXorg/test-models](https://github.com/SDXorg/test-models),
-included as a git submodule:
+The tests run PySD.jl's translations of the reference models of
+[SDXorg/test-models](https://github.com/SDXorg/test-models) against their
+expected output:
 
 ```sh
-git submodule update --init test/test-models
 julia --project -e 'using Pkg; Pkg.test()'
 ```
 
-Set `PYSD_TEST_MODELS` to use another checkout of test-models (e.g.
-`tests/test-models/tests` in a PySD checkout).  Without test-models the
-reference tests are skipped with a warning.
+The models are a lazy [artifact](https://pkgdocs.julialang.org/v1/artifacts/):
+`Artifacts.toml` pins one commit of test-models, which the first test run
+downloads (once; installing PySD.jl doesn't).  Every pull request is tested
+against all of them, in CI as here.  To test against another commit, move the
+pin, and the change is part of the pull request:
+
+```sh
+julia test/update_test_models.jl            # the latest commit of master
+julia test/update_test_models.jl 21aab02…   # a commit
+```
+
+Set `PYSD_TEST_MODELS` to use another checkout of test-models instead (its
+`tests` folder: `tests/test-models/tests` in a PySD checkout).  Without the
+models the reference tests are skipped with a warning, and fail in CI.
 
 ## Building this documentation
 

@@ -1,0 +1,7 @@
+[test_models]
+git-tree-sha1 = "1cf9ab0652dc71ec8716b5dd0099c7a19c11639b"
+lazy = true
+
+    [[test_models.download]]
+    sha256 = "e1c4e6e0619de394710f4afe64109ddac174b916cebd8f65f85bf46be6e73bc4"
+    url = "https://github.com/SDXorg/test-models/archive/21aab02739dc5187bc9564e4d3de14e575905d2f.tar.gz"

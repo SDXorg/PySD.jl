@@ -14,6 +14,14 @@ and the tests run before it.
   DataInterpolations); a method of `PySD.partial_derivative` gives a
   function's derivative by hand.
 
+### Changed
+
+- The test models (SDXorg/test-models) are no longer a git submodule: a lazy
+  artifact pins their commit (`Artifacts.toml`), downloaded by the first test
+  run, so `Pkg.add(url = "https://github.com/SDXorg/PySD.jl")` installs PySD.jl
+  (it couldn't clone the submodule). `test/update_test_models.jl` moves the
+  pin; Development in the docs explains.
+
 ## 0.14.3 (2026-12-28)
 
 Models translated for 0.14.0 to 0.14.2 run unchanged: the spatial functions and ∂t(y) are new, nothing is removed or renamed.
