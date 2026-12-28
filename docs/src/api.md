@@ -23,6 +23,7 @@ PySD.lookup
 PySD.data
 series_file
 PySD.piecewise_linear
+PySD.partial_derivative
 ```
 
 ## Arrays

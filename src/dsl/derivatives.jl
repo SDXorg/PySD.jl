@@ -209,9 +209,38 @@ function _d(x, byname, operators, src)
     elseif n === :identity
         return d(args[1])
     end
-    # a constant function of constants, or an error
-    all(a -> _iszero(d(a)), args) && return _ZERO
-    error("$(_where(src)): ∂t of `$(Expr(:call, f, args...))`: PySD.jl differentiates +, -, *, /, ^, exp, " *
-          "log, sqrt, abs, sin, cos, min, max, ifelse, sum_over, sum, previous and inv; " *
-          "write the derivative of `$n` out")
+    # a constant function of constants
+    das = map(d, args)
+    all(_iszero, das) && return _ZERO
+    # any other function: its partial derivatives times its arguments' rates
+    out = _ZERO
+    for (i, da) in enumerate(das)
+        _iszero(da) && continue
+        p = bc ? Expr(:call, _bc, partial_derivative, f, i, args...) : Expr(:call, partial_derivative, f, i, args...)
+        out = (bc ? _addbc : _add)(out, _mul(p, da, bc))
+    end
+    return out
+end
+
+"""
+    PySD.partial_derivative(f, i, args...)
+
+The derivative of `f(args...)` by its `i`-th argument, at `args`: what
+`∂t(y)` uses for a function it has no rule of its own for, by the chain rule
+(the sum over the arguments of this times the argument's rate of change).
+
+It is worked out by ForwardDiff (forward-mode automatic differentiation), for
+any Julia function written for numbers. A method for a function of your own
+gives its derivative by hand, and is the one used:
+
+```julia
+ramp(t, start, slope) = max(t - start, 0) * slope
+PySD.partial_derivative(::typeof(ramp), i, t, start, slope) =
+    i == 1 ? (t > start ? slope : 0.0) :
+    i == 2 ? (t > start ? -slope : 0.0) : max(t - start, 0)
+```
+"""
+function partial_derivative(f, i, args::Vararg{Any,N}) where {N}
+    # untyped but for f: a method by hand, for one function, is the more specific
+    return ForwardDiff.derivative(y -> f(ntuple(j -> j == i ? y : args[j], Val(N))...), float(args[i]))
 end

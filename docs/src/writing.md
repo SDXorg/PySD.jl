@@ -101,9 +101,30 @@ exposure that follows how fast emissions change.  The derivative is a
 variable of its own, `∂t(y)` in the results, with `y`'s unit per time unit.
 PySD.jl differentiates `+`, `-`, `*` (a matrix product too), `/`, `^`, `exp`,
 `log`, `log10`, `sqrt`, `abs`, `sin`, `cos`, `min`, `max`, `ifelse`,
-`sum_over`, `sum`, `previous` and `inv`, element by element as well; through
-other functions, lookups and the operators with memory, write the derivative
-out.
+`sum_over`, `sum`, `previous` and `inv`, element by element as well.  Any
+other Julia function (one of your own, with `if`s and powers in it) is
+differentiated with [ForwardDiff](https://juliadiff.org/ForwardDiff.jl/):
+
+```julia
+using PySD
+ramp(t, start, slope) = max(t - start, 0) * slope
+m = Model(@equations begin
+    @parameters begin
+        start = 2
+        slope = 0.5
+    end
+    @variables begin
+        r(t)
+        dr(t)
+    end
+    r ~ ramp(t, start, slope)
+    dr ~ ∂t(r)               # slope after the start, 0 before
+end; time = 0:1:5, time_unit = u"yr")
+```
+
+[`PySD.partial_derivative`](@ref) is what it computes, the derivative by one
+argument; a method of it for a function gives that function's by hand.
+Through lookups and the operators with memory, write the derivative out.
 
 ### Operators with memory
 

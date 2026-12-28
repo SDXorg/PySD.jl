@@ -1,6 +1,7 @@
 module PySD
 
 using DataInterpolations
+import ForwardDiff   # ∂t(y) through any function (DataInterpolations loads it anyway)
 import Libdl
 import LinearAlgebra
 import SparseArrays
