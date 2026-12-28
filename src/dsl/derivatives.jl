@@ -163,7 +163,8 @@ function _d(x, byname, operators, src)
         da, db = d(a), d(b)
         out = _ZERO
         if !_iszero(da)                       # b a^(b-1) da
-            pw = bc ? Expr(:call, _bc, :^, a, Expr(:call, _bc, :-, b, 1)) : Expr(:call, :^, a, Expr(:call, :-, b, 1))
+            bm1 = b isa Real ? b - 1 : (bc ? Expr(:call, _bc, :-, b, 1) : Expr(:call, :-, b, 1))
+            pw = bc ? Expr(:call, _bc, :^, a, bm1) : Expr(:call, :^, a, bm1)
             out = _mul(_mul(b, pw, bc), da, bc)
         end
         if !_iszero(db)                       # a^b log(a) db

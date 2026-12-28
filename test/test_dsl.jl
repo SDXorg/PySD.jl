@@ -963,7 +963,7 @@ end
             dtotal ~ ∂t(total)
             dq ~ ∂t(q)
             dpart ~ ∂t(z)[r = At(:south)]
-            ∂t(grow) ~ ∂t(y) / y      # a rate from a rate: grows as y
+            ∂t(grow) ~ grow * ∂t(y) / y   # a rate from a rate: grows as y
             grow(t₀) ~ 1
         end
     end)
