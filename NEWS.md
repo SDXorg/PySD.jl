@@ -6,6 +6,13 @@ and the tests run before it.
 
 ## Unreleased
 
+### Changed
+
+- Every name is declared with its unit again, `[unit = NoUnits]` for one
+  without: 0.14.3 made a missing unit `NoUnits`, and a model written since
+  without units now says which name has none ("has no unit", "has no
+  metadata"), as up to 0.14.2.
+
 ### Fixed
 
 - In a model with switches on the time (`t ≥ 2015`, STEP, PULSE, …), a

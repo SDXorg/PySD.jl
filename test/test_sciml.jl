@@ -94,8 +94,8 @@ end
     # the step at t = 4 turns on at the tick
     both = Model(@equations begin
         @variables begin
-            x(t)
-            y(t)
+            x(t), [unit = NoUnits]
+            y(t), [unit = NoUnits]
         end
         ∂t(x) ~ t
         x(t₀) ~ 0
@@ -120,10 +120,10 @@ end
     r = Dim{:r}([:a, :b])
     starts = Model(@equations begin
         @parameters begin
-            start[r] = [2.0, 3.0]
+            start[r] = [2.0, 3.0], [unit = NoUnits]
         end
         @variables begin
-            y(t)[r]
+            y(t)[r], [unit = NoUnits]
         end
         ∂t(y) ~ (t .>= start) .* 1.0
         y(t₀) ~ 0.0
