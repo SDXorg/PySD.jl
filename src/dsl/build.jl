@@ -104,6 +104,8 @@ function _model(sets; time, time_unit, dt = nothing, saveat = nothing, inputs::N
     for v in vars
         _classify!(r, v)
     end
+    # ∂t(y) on the right of an equation: hidden auxiliaries, y's rates of change
+    _expand_derivatives!(vars, byname, r.operators, time_unit)
     # parameters and constants, computed once
     pconst = filter(v -> v.kind in (:parameter, :constant), vars)
     order = _toposort(pconst, v -> [byname[n] for n in _deps(v) if byname[n].kind in (:parameter, :constant)])

@@ -6,7 +6,7 @@ and the tests run before it.
 
 ## Unreleased
 
-Models translated for 0.14.0 to 0.14.2 run unchanged: the spatial functions are new, nothing is removed or renamed.
+Models translated for 0.14.0 to 0.14.2 run unchanged: the spatial functions and ∂t(y) are new, nothing is removed or renamed.
 
 ### Added
 
@@ -39,6 +39,28 @@ Models translated for 0.14.0 to 0.14.2 run unchanged: the spatial functions are 
   `save_regions` is that call, and `result_raster` and `save_rasters` take
   `DimArray(results, name)` and `select_times`; `save_rasters(path,
   results)` writes the chosen names and times.
+- **`∂t(y)` on the right of an equation**: the rate of change of any
+  variable now: a stock's rate, or the derivative of an auxiliary's equation,
+  by the chain rule when the model is built (as ModelingToolkit's
+  `expand_derivatives`), exact.  It is a variable of its own in the results,
+  `∂t(y)`, with `y`'s unit per time unit.
+- **Julia's `sum(x)`, `prod(x)`, `maximum(x)` and `minimum(x)` in equations**:
+  of a whole array, or an expression with dimensions (`sum(x .* w)`), a
+  number, as `sum_over` over all its dimensions.
+- **`piecewise_linear`, `sum_over`, `prod_over`, `maximum_over` and
+  `minimum_over` are exported**, for code outside `@equations` (a lookup
+  built from data by a function, sums of results).
+
+### Changed
+
+- **A name declared without a unit has none (`NoUnits`)**, as the guide
+  said: `x(t)` and `x(t), [description = "…"]` no longer stop `@equations`.
+
+### Documentation
+
+- Solvers: most SciML methods choose their own steps (`RK4()` too), so `dt`
+  is then their first step only and their accuracy is their tolerance's;
+  `adaptive = false` for steps of `dt`.
 
 ## 0.14.2 (2026-12-27)
 

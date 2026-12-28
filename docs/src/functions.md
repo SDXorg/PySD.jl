@@ -348,8 +348,11 @@ Collapsing a dimension (the `!` in Vensim): a world total from regions, the
 most expensive technology, the number of regions.
 
 **PySD.jl:** `sum_over(x, d)`, `prod_over(x, d)`, `minimum_over(x, d)`,
-`maximum_over(x, d)` (several dimensions: `sum_over(x, (d1, d2))`);
-`length(d)`.
+`maximum_over(x, d)` (several dimensions: `sum_over(x, (d1, d2))`;
+all of them, a number: `sum(x)`, `prod(x)`, `minimum(x)`, `maximum(x)`);
+`length(d)`.  The `*_over` functions and `piecewise_linear` are exported,
+for code outside the equations too (on DimArrays); the other functions here
+are found inside `@equations` only, and are `PySD.name` outside.
 
 ### Lookups
 

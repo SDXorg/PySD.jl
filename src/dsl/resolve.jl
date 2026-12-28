@@ -239,7 +239,16 @@ function _resolve_call(r::Resolver, i, x, bound, src)
                                             Dict{Symbol,Any}(k => res(v) for (k, v) in kw), src))
             return OpRef(length(r.operators))
         end
-        f === :∂t && error("$(_where(src)): ∂t(…) goes on the left of `~` only")
+        if f === :∂t
+            # ∂t(y), ∂t(y)[sel] or ∂t(y[sel]) on the right: y's rate of change now
+            (length(pos) == 1 && isempty(kw)) || error("$(_where(src)): ∂t takes one variable: ∂t(y)")
+            a = res(pos[1])
+            a isa VarRef && return DerivRef(a.name)
+            a isa DerivRef && return DerivRef(_deriv_name(a.name))           # ∂t(∂t(y))
+            a isa Expr && a.head === :ref && a.args[1] isa VarRef &&
+                return Expr(:ref, DerivRef(a.args[1].name), a.args[2:end]...)
+            error("$(_where(src)): ∂t of `$(pos[1])`: ∂t takes a variable of the model, ∂t(y)")
+        end
         op = _dotted(f)
         if op !== nothing
             return Expr(:call, _bc, _resolve(r, i, op, bound, src), (res(a) for a in pos)...)
