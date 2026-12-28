@@ -124,7 +124,9 @@ end; time = 0:1:5, time_unit = u"yr")
 
 [`PySD.partial_derivative`](@ref) is what it computes, the derivative by one
 argument; a method of it for a function gives that function's by hand.
-Through lookups and the operators with memory, write the derivative out.
+Through lookups and the operators with memory, write the derivative out.  A
+variable whose derivative needs its own rate of change (`y ~ ∂t(x)` with
+`x ~ t + y`) is an error that names the loop.
 
 ### Operators with memory
 

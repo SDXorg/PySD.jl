@@ -1036,6 +1036,26 @@ end
                                                end
                                                x ~ t + y
                                                y ~ ∂t(x)"""))
+    # the loop named, through an auxiliary and a stock's rate
+    msg = err("""@variables begin
+                     s(t), [unit = NoUnits]
+                     a(t), [unit = NoUnits]
+                     b(t), [unit = NoUnits]
+                 end
+                 ∂t(s) ~ b
+                 s(t₀) ~ 0
+                 a ~ s + t
+                 b ~ ∂t(∂t(a))""")
+    @test occursin("a loop through ∂t", msg) && occursin("`a` → `s` → `b` → `a`", msg)
+    # high derivatives without a loop: no limit on the order (∂t(x) = t^9)
+    ninth = _build("""@variables begin
+                          x(t), [unit = NoUnits]
+                          d9(t), [unit = NoUnits]
+                      end
+                      ∂t(x) ~ t^9
+                      x(t₀) ~ 0
+                      d9 ~ ∂t(∂t(∂t(∂t(∂t(∂t(∂t(∂t(∂t(x)))))))))""")
+    @test run_model(ninth)[:d9] ≈ 362880 .* (0:1:10)
 end
 
 # functions with no rule of their own: ForwardDiff, or a method by hand

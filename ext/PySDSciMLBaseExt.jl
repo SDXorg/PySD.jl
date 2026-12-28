@@ -191,6 +191,10 @@ function _scan!(found, ex)
     ex isa Expr || return
     if ex.head === :call
         f, args = ex.args[1], ex.args[2:end]
+        # (a broadcast of one: _bc(f, args…), f a function; PySD._is_switch, as the rates read them)
+        if PySD._is_broadcast(f) && !isempty(args) && PySD._is_switch(args[1])
+            f, args = PySD._switch_name(args[1]), args[2:end]
+        end
         f in _EQUALS && any(_has_t, args) && push!(found, :equals)
         ((f in _SWITCHES && any(_has_t, args)) || f in _SWITCH_CALLS) && push!(found, :switch)
         for a in args

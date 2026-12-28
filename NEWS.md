@@ -14,6 +14,11 @@ and the tests run before it.
   now only the switches see that time, and the rest of the equations the time
   itself. Smooth functions of the time had an error of that order per step
   (RK4 integrating `∂t(x) ~ t` was off by 1.7e-5 over 10 steps; now exact).
+- A switch broadcast over an array (`t .>= start`) turns on ticks, as a scalar
+  one does: with RK4 it turned on a sixth of a step early.
+- A loop through ∂t (a variable that depends on its own rate of change) is
+  found from what each derivative needs, and the error names it
+  (`a` → `s` → `b` → `a`); there is no limit on a derivative's order (it was 8).
 
 ## 0.14.4 (2026-12-28)
 

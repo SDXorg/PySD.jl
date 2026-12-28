@@ -284,12 +284,18 @@ _switch_name(f::GlobalRef) = f.name
 _switch_name(f::QuoteNode) = _switch_name(f.value)
 _switch_name(@nospecialize(f)) = nothing
 _is_switch(@nospecialize(f)) = _switch_name(f) in _SWITCH_FNS
+# the broadcasts the equations are lowered with: _bc(f, args…) (by dimension
+# name), or Base's broadcast(f, args…) and broadcasted(f, args…)
+_is_broadcast(@nospecialize(g)) = g === _bc || _switch_name(g) in (:_bc, :broadcast, :broadcasted)
 _left_t(@nospecialize(x)) = x === :t ? Expr(:call, _switch_time, :(p.clock), :t) :
                             x isa Expr ? Expr(x.head, map(_left_t, x.args)...) : x
 function _left_switches(@nospecialize(x))
     x isa Expr || return x
-    # f(…) a switch, or a broadcast of one, g(f, …), or a chained comparison
-    if (x.head === :call && (_is_switch(x.args[1]) || (length(x.args) > 1 && _is_switch(x.args[2])))) ||
+    # f(…) a switch, a broadcast of one, or a chained comparison; a switch only
+    # passed to another function (g(round, t)) is that function's business
+    if (x.head === :call && (_is_switch(x.args[1]) ||
+                             (length(x.args) > 1 && _is_broadcast(x.args[1]) && _is_switch(x.args[2])))) ||
+       (x.head === :. && length(x.args) == 2 && _is_switch(x.args[1])) ||        # f.(args…)
        x.head === :comparison
         return _left_t(x)
     end

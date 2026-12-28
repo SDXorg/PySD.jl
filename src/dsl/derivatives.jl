@@ -22,6 +22,7 @@ function _expand_derivatives!(vars::Vector{Var}, byname::Dict{Symbol,Var}, opera
     for v in vars, p in [v.rate; v.parts; something(v.init, Part[])]
         _derivrefs!(pending, p.rhs)
     end
+    _check_deriv_loops(pending, byname)
     while !isempty(pending)
         n = popfirst!(pending)
         dn = _deriv_name(n)
@@ -33,11 +34,6 @@ function _expand_derivatives!(vars::Vector{Var}, byname::Dict{Symbol,Var}, opera
             continue
         end
         haskey(byname, n) || error("∂t(`$n`): `$n` is not a variable of the model")
-        # each ∂t of a ∂t is the next derivative; one that needs ever higher ones is a loop
-        _deriv_order(dn) > _MAX_DERIV_ORDER &&
-            error("$(_where(byname[_deriv_base(n)].decl.source)): ∂t(`$(_deriv_base(n))`) needs its derivative of order " *
-                  "$(_deriv_order(dn)), which needs a higher one again: a loop through ∂t, " *
-                  "a variable that depends on its own rate of change")
         y = byname[n]
         y.kind in (:stock, :aux) ||
             error("$(_where(y.decl.source)): ∂t(`$n`): `$n` doesn't change with time, its rate is zero; write 0")
@@ -62,9 +58,56 @@ function _expand_derivatives!(vars::Vector{Var}, byname::Dict{Symbol,Var}, opera
     return vars
 end
 
-const _MAX_DERIV_ORDER = 8
-_deriv_order(n::Symbol) = count("∂t(", string(n))
-_deriv_base(n::Symbol) = Symbol(replace(string(n), "∂t(" => "", ")" => ""))
+# ∂t(∂t(y)), by name: y and the order, 2
+function _deriv_split(n::Symbol)
+    s, k = string(n), 0
+    while startswith(s, "∂t(") && endswith(s, ")")
+        s, k = chop(s; head = 3, tail = 1), k + 1
+    end
+    return Symbol(s), k
+end
+
+# A loop through ∂t: a variable whose derivative needs, along what each
+# derivative needs, a higher derivative of itself (it depends on its own rate
+# of change), which would need ever higher ones.  Followed as the expansion
+# follows it, by (variable, order): an auxiliary's derivative of order k needs
+# order k of what it reads, and k + 1 of what it reads ∂t of; a stock's needs
+# order k - 1 of what its rate reads; order 0 is the value.  A variable back
+# on its own path at a higher order is the loop, named in full.
+function _check_deriv_loops(roots, byname)
+    done = Set{Tuple{Symbol,Int}}()
+    path = Tuple{Symbol,Int}[]
+    function visit(v, k)
+        (k >= 1 && haskey(byname, v)) || return
+        y = byname[v]
+        y.kind in (:stock, :aux) || return
+        i = findfirst(s -> s[1] === v, path)
+        if i !== nothing && path[i][2] < k
+            names = join(("`$(s[1])`" for s in path[i:end]), " → ")
+            error("$(_where(y.decl.source)): ∂t(`$v`) needs a higher derivative of `$v` itself " *
+                  "($names → `$v`): a loop through ∂t, a variable that depends on its own rate of change")
+        end
+        (v, k) in done && return
+        (i === nothing || path[i][2] != k) || return          # the same derivative: the sort names that loop
+        push!(path, (v, k))
+        shift = y.kind === :stock ? -1 : 0
+        for p in (y.kind === :stock ? y.rate : y.parts), (w, e) in _orders(p.rhs)
+            visit(w, k + shift + e)
+        end
+        pop!(path)
+        push!(done, (v, k))
+    end
+    for r in roots
+        visit(_deriv_split(r)[1], _deriv_split(r)[2] + 1)
+    end
+end
+
+# the variables an expression reads, with how many ∂t of each (0: the value)
+_orders(x) = _orders!(Tuple{Symbol,Int}[], x)
+_orders!(out, x::VarRef) = push!(out, _deriv_split(x.name))
+_orders!(out, x::DerivRef) = (push!(out, (first(_deriv_split(x.name)), last(_deriv_split(x.name)) + 1)); out)
+_orders!(out, x::Expr) = (foreach(a -> _orders!(out, a), x.args); out)
+_orders!(out, x) = out
 
 _derivrefs!(out, x::DerivRef) = push!(out, x.name)
 _derivrefs!(out, x::Expr) = (foreach(a -> _derivrefs!(out, a), x.args); out)
