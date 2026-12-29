@@ -227,7 +227,8 @@ r[:population][end]
   `vector_sort_order`, `vector_rank`, `vector_reorder` and `vector_select`
   are Vensim's VECTOR functions, `allocate_by_priority` and
   `allocate_available` its ALLOCATE functions ([Vensim functions](@ref)).
-- Matrices are matrices: `inv(I - A)`, `A * v`.
+- Matrices are matrices: `inv(I - A)`, `A * v`, and `v * A` (the vector as a
+  row, over A's second dimension).
 
 ## Components
 

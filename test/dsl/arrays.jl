@@ -21,6 +21,8 @@ arrays = @equations begin
         ia(t)[a, a1], [unit = NoUnits, description = "I - m, at every step"]
         inverse(t)[a1, a], [unit = NoUnits]
         product(t)[a1], [unit = NoUnits, description = "a matrix times a vector"]
+        rowproduct(t)[a], [unit = NoUnits, description = "a vector times a matrix"]
+        rowproduct0[a], [unit = NoUnits, description = "a vector times a matrix, computed once"]
         shifted(t)[a], [unit = NoUnits]
         year(t), [unit = u"s", description = "the year, as the time's labels"]
         pick(t), [unit = NoUnits, description = "a selection that changes with time"]
@@ -37,6 +39,8 @@ arrays = @equations begin
     ia ~ I - m
     inverse ~ inv(ia)
     product ~ leontief * v
+    rowproduct ~ set(v, :a => :a1) * leontief
+    rowproduct0 ~ set(v, :a => :a1) * leontief
     shifted ~ previous(v, a)
     year ~ clamp(floor(Int, t) + 2000, 2000, 2002)
     pick ~ by_year[years = At(year), a = At(:z)]

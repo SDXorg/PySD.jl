@@ -4,6 +4,16 @@ What changes in each version, newest first.  Each version's
 [release](https://github.com/SDXorg/PySD.jl/releases) has the full notes
 and the tests run before it.
 
+## Unreleased
+
+### Fixed
+
+- A vector times a matrix (`v * A`, with `v` over A's first dimension) is the
+  vector as a row, `vᵀA`, over A's second dimension. It passed the check of
+  dimensions but didn't run: in an equation of every step it stopped with a
+  `MethodError` (`mul!`), and in a value computed once it took the vector as a
+  column.
+
 ## 0.14.5 (2026-12-28)
 
 ### Changed
