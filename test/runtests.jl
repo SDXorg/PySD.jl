@@ -491,6 +491,14 @@ end
     # each sheet's own definition, whatever the sheets' ids
     @test pysd_xlsx_read_constant(xl, "NZP", "p_growth") == 0.086
     @test pysd_xlsx_read_constant(xl, "NZP_old", "p_growth") == 0.13
+    # a name of the workbook and of one sheet: the sheet's own on that sheet (as
+    # Excel), the workbook's elsewhere
+    @test pysd_xlsx_read_constant(xl, "NZP", "share") == 2.0
+    @test pysd_xlsx_read_constant(xl, "NZP_old", "share") == 1.0
+    @test pysd_xlsx_read_constant(xl, "Info", "share") == 1.0
+    @test vec(pysd_xlsx_read_constant(xl, "NZP", "years")) == 2016:2021
+    @test vec(pysd_xlsx_read_constant(xl, "Info", "years")) == 2015:2021
+    @test PySD.constant(PySD.excel(xl, "NZP"), "share") == 2.0                 # the DSL's constant()
 end
 
 # What models translated by PySD's ModelingToolkit backend call with symbolic

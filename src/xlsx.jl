@@ -120,11 +120,11 @@ function _xlsx_num_to_col(n::Int)
     return s
 end
 
+# The reference of a defined name, as Excel resolves it on `sheet`: the sheet's
+# own definition, then the workbook's, then (a name only other sheets define)
+# the first sheet's that has it.
 function _xlsx_resolve_range(xf::XLSX.XLSXFile, sheet::String, name::String)
     wb = xf.workbook
-    if haskey(wb.workbook_names, name)
-        return string(wb.workbook_names[name].value)
-    end
     sheet_lower = lowercase(sheet)
     sheet_idx = nothing
     for (i, s) in enumerate(XLSX.sheetnames(xf))
@@ -150,6 +150,7 @@ function _xlsx_resolve_range(xf::XLSX.XLSXFile, sheet::String, name::String)
             fallback === nothing && (fallback = ref)
         end
     end
+    haskey(wb.workbook_names, name) && return string(wb.workbook_names[name].value)
     fallback !== nothing && return fallback
     error("Named range '" * name * "' not found in " * string(xf.source))
 end

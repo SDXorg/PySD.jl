@@ -4,6 +4,16 @@ What changes in each version, newest first.  Each version's
 [release](https://github.com/SDXorg/PySD.jl/releases) has the full notes
 and the tests run before it.
 
+## Unreleased
+
+### Fixed
+
+- A named range defined both for the whole workbook and for one sheet (as a
+  sheet copied from another workbook leaves it) is read, on that sheet, from
+  the sheet's own definition, as Excel, Vensim and Python PySD read it; the
+  workbook's was read, so a model could read other cells than intended (for
+  example a range of 7 years for 6 columns) or not build.
+
 ## 0.14.6 (2026-12-29)
 
 ### Fixed
