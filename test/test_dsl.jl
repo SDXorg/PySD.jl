@@ -228,6 +228,10 @@ end
     @test parent(r[:ia][1]) ≈ I - parent(M)
     @test parent(r[:inverse][1]) ≈ inv(I - parent(M))
     @test parent(r[:product][1]) ≈ inv(I - parent(M)) * parent(v)
+    # a vector times a matrix: the vector as a row
+    @test parent(r[:rowproduct][1]) ≈ vec(parent(v)' * inv(I - parent(M)))
+    @test parent(r[:rowproduct0]) ≈ vec(parent(v)' * inv(I - parent(M)))
+    @test dims(r[:rowproduct][1]) == (a,)
     @test parent(r[:shifted][1]) == [0.0, 1.0, 2.0]
     @test r[:pick] == [3.0, 3.0, 6.0, 6.0, 9.0]              # the year changes at t = 1 and t = 2
     @test parent(r[:part][1]) == [1.0, 4.0, 6.0]

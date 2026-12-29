@@ -111,8 +111,20 @@ function _lower_once(x, byname)
     return x
 end
 
+# A product computed once (DimArrays): a vector times a matrix takes the vector as a row, as
+# the code run at every step does (Julia's `*` would take it as a column)
+_matmul(a, b) = a * b
+_matmul(a::AbstractVector, b::AbstractMatrix) = transpose(b) * a
+
+_matmul_calls(x) = x
+function _matmul_calls(x::Expr)
+    args = Any[_matmul_calls(a) for a in x.args]
+    x.head === :call && length(args) == 3 && args[1] === :* && return Expr(:call, _matmul, args[2], args[3])
+    return Expr(x.head, args...)
+end
+
 function _assign_once(v::Var, byname, numerics)
-    fix(x) = numerics === :python ? _python_once(x) : x
+    fix(x) = _matmul_calls(numerics === :python ? _python_once(x) : x)
     if length(v.parts) == 1 && isempty(v.parts[1].sels)
         rhs = fix(_lower_once(v.parts[1].rhs, byname))
         return :($(v.id) = try

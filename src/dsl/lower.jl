@@ -427,7 +427,11 @@ function _materialize(x, @nospecialize(S), L)
         push!(L.pre, :($_add_diagonal!($w, $idiag)))
     elseif f === :*
         Sa, Sb = _shape(args[1], L), _shape(args[2], L)
-        push!(L.pre, :(LinearAlgebra.mul!($w, $(_source(args[1], Sa, L)), $(_source(args[2], Sb, L)))))
+        A, B = _source(args[1], Sa, L), _source(args[2], Sb, L)
+        # a vector times a matrix: the vector as a row (vᵀM = (Mᵀv)ᵀ)
+        prod = length(Sa) == 1 && length(Sb) == 2 ? :(LinearAlgebra.mul!($w, transpose($B), $A)) :
+                                                    :(LinearAlgebra.mul!($w, $A, $B))
+        push!(L.pre, prod)
     else
         push!(L.pre, :($w .= $(_emit(x, S, L))))
     end
