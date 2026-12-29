@@ -180,7 +180,8 @@ end
 ```
 
 `constant`, `lookup` and `data` read cells or named ranges, as Vensim's `GET
-XLS` and `GET DIRECT` functions.  A sheet given to `Model` by name (`Model(…;
+XLS` and `GET DIRECT` functions.  A named range is the sheet's own when the
+sheet defines one, else the workbook's, as in Excel.  A sheet given to `Model` by name (`Model(…;
 inputs = (; scenario = sheet))`) can be replaced by another for a run
 (`run_model(m; inputs = (; scenario = excel(…)))`).
 
