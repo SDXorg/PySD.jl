@@ -18,8 +18,9 @@ Base.show(io::IO, i::UnitIssue) = print(io, _where(i.source), "  ", i.name, ": "
 The equations of `model` whose units don't add up, as a vector of issues
 (file, line, variable, what differs); empty when they all do.  Same unit for
 `+`, `-`, `min`, `max`, comparisons and the branches of `ifelse` (units of
-one kind but another size, `EJ` and `TJ`, need a conversion factor);
-`*`, `/` and `^` combine units; `exp`, `log` and trigonometric functions take
+one kind but another size, `EJ` and `TJ`, need a conversion factor); an
+array's `sum`, `minimum` and `maximum` have the array's unit; `*`, `/` and
+`^` combine units; `exp`, `log` and trigonometric functions take
 `NoUnits`; `∂t(x)` has the unit of `x` per unit of time; the delay times of
 `smooth`, `delay` and `x(t - τ)` are times.  `run_model(model; check_units =
 true)` checks before running (`:warn` to run anyway).
@@ -169,7 +170,8 @@ function _ucheck(c::UnitCheck, x, v, src)
         q = _div(u[1], u[2])
         f === pysd_xidz && _all_same(c, Any[q, u[3]], v, src, "xidz's value and its value for 0")
         return q
-    elseif f === sum_over || f === maximum_over || f === minimum_over || f === previous || f === DimensionalData.set
+    elseif f === sum_over || f === maximum_over || f === minimum_over || f === previous || f === DimensionalData.set ||
+           f in (sum, minimum, maximum, :sum, :minimum, :maximum)          # an array's sum, least or largest: its unit
         return _ucheck(c, args[1], v, src)
     elseif f === vector_sort_order || f === vector_rank                # positions
         _ucheck(c, args[1], v, src)

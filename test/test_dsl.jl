@@ -400,6 +400,23 @@ end
                        ∂t(x) ~ k * x
                        x(t₀) ~ 1""")
     @test isempty(check_units(growth))
+    # an array's sum, least and largest element: the array's unit (checked: not any unit)
+    reduced = _build("""@parameters begin
+                            w[d] = [1.0, 2.0, 3.0], [unit = u"kg"]
+                        end
+                        @variables begin
+                            total(t), [unit = u"kg"]
+                            least(t), [unit = u"kg"]
+                            largest(t), [unit = u"kg"]
+                            wrong(t), [unit = u"s"]
+                        end
+                        total ~ sum(w)
+                        least ~ minimum(w)
+                        largest ~ maximum(w)
+                        wrong ~ sum(w)""")
+    issues = check_units(reduced)
+    @test [i.name for i in issues] == [:wrong]
+    @test occursin("wrong is in kg, should be s", only(issues).message)
 end
 
 @testset "DSL: sums over several dimensions at once" begin
