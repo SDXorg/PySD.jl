@@ -71,4 +71,16 @@ function pysd_vector_reorder(vec::AbstractVector, order::AbstractVector{Num})
     return [sum(ifelse(order[p] == j - 1, vec[j], 0) for j in 1:n) for p in 1:n]
 end
 
+# SymbolicUtils sorts the arguments of a sum or a product, PySD's ticks and
+# records among them (pysd_tick_time(_ticks, t), pysd_fixed_delay(PySDRecord(…), …)).
+# Up to SymbolicUtils 4.45 (the newest that ModelingToolkit 11.38 allows) two
+# values of different types compare their types with `<`, which types don't
+# have: mtkcompile stopped with "no method matching isless(::Type{PySDTicks},
+# ::Type{Float64})". These compare by the types' names, as later versions do.
+const _SU = Symbolics.SymbolicUtils
+const _PySDValue = Union{PySDTicks,PySDRecord}
+_SU.:<ₑ(a::_PySDValue, b) = string(typeof(a)) < string(typeof(b))
+_SU.:<ₑ(a, b::_PySDValue) = string(typeof(a)) < string(typeof(b))
+_SU.:<ₑ(a::_PySDValue, b::_PySDValue) = string(typeof(a)) < string(typeof(b))
+
 end # module
