@@ -59,6 +59,11 @@ run_model(m; params = (; k = 0.2))      # again, with another rate: nothing comp
 - [Vensim functions](https://sdxorg.github.io/PySD.jl/stable/functions/), and the [reference](https://sdxorg.github.io/PySD.jl/stable/api/)
 - [News](NEWS.md)
 
+To draw and edit models as stock-and-flow diagrams, see
+[PySDStudio](https://github.com/rogersamso/PySDStudio.jl), an editor in the
+browser that saves them as PySD.jl code and runs them with PySD.jl.  It also
+opens, read-only, models PySD translated to Python or to ModelingToolkit.
+
 ## Running the tests
 
 ```sh
