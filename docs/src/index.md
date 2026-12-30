@@ -19,6 +19,12 @@ System dynamics models in Julia: Vensim models translated by
   a complete example: [A hybrid model: system dynamics and agents](@ref)).
 - **Load** a large model in seconds by keeping it in a package
   ([Models as packages](@ref)).
+- **Draw** a model as a stock-and-flow diagram in
+  [PySDStudio](https://github.com/rogersamso/PySDStudio.jl), a separate
+  package and editor in the browser.  It saves the model as the equations of
+  [Writing models](@ref), imports .mdl and XMILE models with their diagram,
+  runs them with PySD.jl, and opens read-only the models PySD translated to
+  Python or to ModelingToolkit.
 
 ## Installation
 
