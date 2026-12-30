@@ -531,6 +531,13 @@ end
     # all the actions are built: expr ^ sel (action 5) of a negative number and a
     # fractional selection is NaN, as numpy, not an error
     @test symbolic_at(pysd_vector_select([0.5, 1.0], [-1.0, 2.0], -1.0, a, 0), a => 6) == 1.0
+    # PySD's ticks and records sort among a sum's arguments, whatever the
+    # SymbolicUtils (up to 4.45, two types compared with `<` failed)
+    lt = Symbolics.SymbolicUtils.:<ₑ
+    for (x, y) in ((T, 1.0), (1.0, T), (T, PySDRecord(T, 1, 0)), (PySDRecord(T, 1, 0), :x), (T, T))
+        @test lt(x, y) isa Bool
+    end
+    @test lt(T, 1.0) != lt(1.0, T)
     # the DSL (and PySD by itself) don't load Symbolics
     code = "using PySD; exit(isnothing(Base.get_extension(PySD, :PySDSymbolicsExt)) &&
             !any(m -> nameof(m) === :Symbolics, values(Base.loaded_modules)) ? 0 : 1)"

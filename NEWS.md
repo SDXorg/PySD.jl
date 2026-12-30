@@ -4,6 +4,17 @@ What changes in each version, newest first.  Each version's
 [release](https://github.com/SDXorg/PySD.jl/releases) has the full notes
 and the tests run before it.
 
+## Unreleased
+
+### Fixed
+
+- A ModelingToolkit model with PySD's ticks or records (fixed delays,
+  samples, switches on the time) builds with ModelingToolkit 11.38, the newest
+  that PySD.jl's dependencies allow: its SymbolicUtils (4.45) compared the
+  types of a sum's arguments with `<`, and `mtkcompile` stopped with "no
+  method matching isless(::Type{PySDTicks}, ::Type{Float64})".  PySD's ticks
+  and records now sort by their types' names, as later SymbolicUtils do.
+
 ## 0.14.7 (2026-12-30)
 
 ### Fixed
