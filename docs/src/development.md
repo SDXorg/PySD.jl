@@ -25,6 +25,16 @@ Set `PYSD_TEST_MODELS` to use another checkout of test-models instead (its
 `tests` folder: `tests/test-models/tests` in a PySD checkout).  Without the
 models the reference tests are skipped with a warning, and fail in CI.
 
+`Pkg.test()` checks the models `write_mtk` writes as text.  Running them, and
+comparing them with the models' own runs, needs ModelingToolkit, which PySD.jl
+doesn't depend on: in an environment of its own that has PySD.jl (developed
+from this checkout), ModelingToolkit, OrdinaryDiffEq, OrdinaryDiffEqLowOrderRK
+and NCDatasets, as the CI job "ModelingToolkit (write_mtk)" does,
+
+```sh
+julia --project=<that environment> test/write_mtk_run.jl
+```
+
 ## Building this documentation
 
 ```sh
