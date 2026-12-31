@@ -148,3 +148,14 @@ end
     @test pysd_fixed_delay(PySDRecord(T, 1, 0, 2), 9.0, 0.2) == pysd_fixed_delay(T, 1, 0, 9.0, 0.2, 2) == 4.0
     @test pysd_sampled(PySDRecord(T, 1, 0, 1), false, 0.0, 0.0, 0.2) == 3.0
 end
+
+@testset "Ticks: the time a model sees, differentiated" begin
+    # D(x) of a variable that isn't a stock differentiates its equation, which
+    # reads the time through pysd_tick_time (PySD.jl 0.14.10)
+    T = PySDTicks(0.0, 0.5)
+    Symbolics.@variables τ
+    Dτ = Symbolics.Differential(τ)
+    @test isequal(Symbolics.expand_derivatives(Dτ(pysd_tick_time(T, τ))), Symbolics.expand_derivatives(Dτ(τ)))
+    d = Symbolics.expand_derivatives(Dτ(3 * pysd_tick_time(T, τ)^2))
+    @test symbolic_at(d, τ => 2.0) ≈ 12.0
+end

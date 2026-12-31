@@ -4,6 +4,16 @@ What changes in each version, newest first.  Each version's
 [release](https://github.com/SDXorg/PySD.jl/releases) has the full notes
 and the tests run before it.
 
+## 0.14.10 (2026-12-31)
+
+### Fixed
+
+- A ModelingToolkit model that switches on the time (its equations read
+  `pysd_tick_time(_ticks, t)`) builds when an equation reads the derivative
+  of a variable that isn't a stock (`D(x)`): ModelingToolkit differentiates
+  that variable's equation, and Symbolics had no derivative for
+  `pysd_tick_time`.  It is 1, as the time's.
+
 ## 0.14.9 (2026-12-30)
 
 ### Fixed

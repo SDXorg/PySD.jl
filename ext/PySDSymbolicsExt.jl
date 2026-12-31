@@ -40,6 +40,15 @@ _symbolic(::AbstractArray{Num}) = true
 @register_symbolic pysd_fixed_delay(R::PySDRecord, init::Real, t::Real)
 @register_symbolic pysd_sampled(R::PySDRecord, condition::Real, x::Real, init::Real, t::Real)
 @register_symbolic pysd_tick_time(T::PySDTicks, t::Real)
+# The time a model sees moves as the time (it is the time but at the end of a
+# step that reaches a tick, a few millionths of a step before it): its
+# derivative is 1, for ModelingToolkit to differentiate an equation that reads
+# it (the derivative of a variable that isn't a stock, `D(x)`).
+@static if isdefined(Symbolics, Symbol("@register_derivative"))   # Symbolics 7
+    Symbolics.@register_derivative pysd_tick_time(T, t) 2 Symbolics.SConst(1)
+else
+    Symbolics.derivative(::typeof(pysd_tick_time), ::NTuple{2, Any}, ::Val{2}) = 1
+end
 @register_symbolic pysd_tick_uniform(R::PySDRecord, t::Real)
 @register_symbolic pysd_tick_normal(R::PySDRecord, t::Real)
 @register_symbolic pysd_tick_exponential(R::PySDRecord, t::Real)
