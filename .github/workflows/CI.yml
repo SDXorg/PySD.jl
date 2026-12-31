@@ -41,6 +41,26 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+  # Models written as ModelingToolkit code (write_mtk) run and give the models'
+  # results: in an environment with ModelingToolkit, which the tests above don't load
+  mtk:
+    name: ModelingToolkit (write_mtk)
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: '1'
+      - uses: julia-actions/cache@v3
+      - name: Environment with ModelingToolkit
+        run: |
+          julia --project=mtkenv -e 'using Pkg; Pkg.develop(path = "."); Pkg.add(["ModelingToolkit", "OrdinaryDiffEq", "OrdinaryDiffEqLowOrderRK", "NCDatasets", "DimensionalData", "Unitful"])'
+      - name: Written models run
+        run: julia --project=mtkenv test/write_mtk_run.jl
+
   # The oldest versions the compat bounds in Project.toml allow
   downgrade:
     name: Oldest dependencies (Julia 1.10)

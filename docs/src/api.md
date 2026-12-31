@@ -93,6 +93,14 @@ PySD.NetCDFCoordinates
 pysd_export_latex
 ```
 
+## Writing a model as ModelingToolkit code
+
+See [Writing a model as ModelingToolkit code](modelingtoolkit.md).
+
+```@docs
+write_mtk
+```
+
 ## Helpers for translated ODE and MTK models
 
 Models translated with PySD's `backend="mtk"` are ModelingToolkit systems
