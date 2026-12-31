@@ -42,7 +42,8 @@ Base.zero(::_Code) = _Code(0.0)
 Base.one(::Type{_Code}) = _Code(1.0)
 Base.convert(::Type{_Code}, x::Real) = _Code(x isa Union{AbstractFloat,Integer} ? x : float(x))
 Base.:!(a::_Code) = _Code(Expr(:call, :!, a.ex))
-Base.promote_rule(::Type{_Code}, ::Type{<:Real}) = _Code
+# Base's numbers only: a rule for every Real would overlap other packages' rules
+Base.promote_rule(::Type{_Code}, ::Type{<:Union{AbstractFloat,Integer,Rational,AbstractIrrational}}) = _Code
 
 """
     write_mtk(model, folder; name = "model") -> String
