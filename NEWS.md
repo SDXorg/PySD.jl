@@ -4,6 +4,16 @@ What changes in each version, newest first.  Each version's
 [release](https://github.com/SDXorg/PySD.jl/releases) has the full notes
 and the tests run before it.
 
+## 0.14.9 (2026-12-30)
+
+### Fixed
+
+- `check_units` gives an array's `sum`, `minimum` and `maximum` the array's
+  unit.  It knew `sum_over`, `minimum_over` and `maximum_over`, but took the
+  plain functions for a function of the model's own: their unit unknown, so
+  the equations that use them, and the variables computed from those, went
+  unchecked.
+
 ## 0.14.8 (2026-12-30)
 
 ### Fixed
