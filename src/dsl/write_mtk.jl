@@ -16,17 +16,22 @@
 # the model's own start; parameters keep their values, as `@parameters`;
 # constants are equations when they can be written so, else their values.
 
-"An expression of the code being written: arithmetic on it writes the expression."
+"""
+An expression of the code being written: arithmetic on it writes the expression.
+Only `_Code` with `_Code` is defined; a number with a `_Code` meets it through
+promotion, as Base's numbers do, so no method overlaps another package's.
+"""
 struct _Code <: Real
-    ex::Any
+    ex::Union{Expr,Symbol,QuoteNode,AbstractFloat,Integer}
+    _Code(ex::Union{Expr,Symbol,QuoteNode,AbstractFloat,Integer}) = new(ex)
 end
 _code(x::_Code) = x.ex
 _code(x) = x
 for f in (:+, :-, :*, :/, :^, :<, :<=, :>, :>=, :(==), :!=, :min, :max)
     @eval Base.$f(a::_Code, b::_Code) = _Code(Expr(:call, $(QuoteNode(f)), a.ex, b.ex))
-    @eval Base.$f(a::_Code, b::Real) = _Code(Expr(:call, $(QuoteNode(f)), a.ex, b))
-    @eval Base.$f(a::Real, b::_Code) = _Code(Expr(:call, $(QuoteNode(f)), a, b.ex))
 end
+# powers by integers, written as such and not multiplied out
+Base.:^(a::_Code, b::Integer) = _Code(Expr(:call, :^, a.ex, b))
 for f in (:-, :abs, :sqrt, :exp, :log)
     @eval Base.$f(a::_Code) = _Code(Expr(:call, $(QuoteNode(f)), a.ex))
 end
@@ -35,7 +40,8 @@ Base.float(a::_Code) = a
 Base.zero(::Type{_Code}) = _Code(0.0)
 Base.zero(::_Code) = _Code(0.0)
 Base.one(::Type{_Code}) = _Code(1.0)
-Base.convert(::Type{_Code}, x::Real) = _Code(x)
+Base.convert(::Type{_Code}, x::Real) = _Code(x isa Union{AbstractFloat,Integer} ? x : float(x))
+Base.:!(a::_Code) = _Code(Expr(:call, :!, a.ex))
 Base.promote_rule(::Type{_Code}, ::Type{<:Real}) = _Code
 
 """
