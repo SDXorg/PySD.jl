@@ -102,6 +102,7 @@ mutable struct _MtkW
     lookups::Dict{Symbol,Any}          # name → its function (written as a registered function)
     maps::Vector{String}               # positions of one dimension's labels in another's (`const _pos<k> = […]`)
     fresh::Int                         # inner indices (`_k<n>`): sums, products
+    records::Vector{Tuple{Int,Symbol,Any}}   # what the ticks record: (key, the code's name, its dimensions)
 end
 
 # an element of the equation being written: each dimension's index (a name of the loop, or a number) and labels
@@ -397,9 +398,9 @@ function _mtk_text(m::Model, p, u0, name)
     end
     L = Lowering(m.byname, m.env)
     append!(L.opdims, [o.dims for o in m.operators])
-    w = _MtkW(m, p, L, lookups, String[], 0)
+    w = _MtkW(m, p, L, lookups, String[], 0, Tuple{Int,Symbol,Any}[])
     for o in m.operators
-        o.op isa HistoryOperator && _mtk_unsupported("`$(o.call.kind)`")
+        o.op isa RandomDraw && _mtk_unsupported("`$(o.call.kind)` (random draws)")
     end
     dims = _mtk_dims(m)
 
@@ -463,13 +464,12 @@ function _mtk_text(m::Model, p, u0, name)
     for (k, o) in enumerate(m.operators)
         n = nstates(o.op)
         es = join(("1:$(_mtk_size(_dname(d)))" for d in _dimvec(o.dims)), ", ")
-        if isempty(o.dims)
-            println(io, "@variables _op$(k)_s(t)", n == 1 ? "" : "[1:$n]", " [irreducible = true]")
-            println(io, "@variables _op$(k)(t)")
-        else
-            println(io, "@variables _op$(k)_s(t)[1:$n, $es] [irreducible = true]")
-            println(io, "@variables _op$(k)(t)[$es]")
+        at = isempty(o.dims) ? "" : "[$es]"
+        if n > 0
+            println(io, "@variables _op$(k)_s(t)", isempty(o.dims) ? (n == 1 ? "" : "[1:$n]") : "[1:$n, $es]", " [irreducible = true]")
         end
+        o.op isa FixedDelay && println(io, "@variables _op$(k)_in(t)", at)
+        println(io, "@variables _op$(k)(t)", at)
     end
     params = [v for v in m.vars if (v.kind === :parameter && !haskey(lookups, v.name)) || v in consts]
     if !isempty(params)
@@ -534,8 +534,7 @@ function _mtk_text(m::Model, p, u0, name)
             [x => get(u0_map, x, 0.0) for x in unknowns(sys)]
         prob = ODEProblem(sys, u0_full, tspan; build_initializeprob = false)
 
-        # the model's ticks, recorded at each step of time_step (nothing to record: switches on the time only)
-        _record_ticks!(u, t, p = prob.p) = nothing
+        $(_mtk_record_code(w))
         _ticks_callback(t_final = final_time) =
             pysd_ticks_callback(_ticks, (u, t) -> _record_ticks!(u, t); t_final)
         prob = remake(prob; callback = _ticks_callback())
@@ -595,8 +594,64 @@ function _state_range(m::Model, v::Var)
     error("`$(v.name)` is not a stock")
 end
 
+# what the ticks record at each step of time_step: the fixed delays' inputs, the samples' values
+function _mtk_record_code(w)
+    isempty(w.records) &&
+        return "# the model's ticks, recorded at each step of time_step (nothing to record: switches on the time only)\n" *
+               "_record_ticks!(u, t, p = prob.p) = nothing"
+    io = IOBuffer()
+    println(io, "# the model's ticks, recorded at each step of time_step: the fixed delays' inputs, the samples' values")
+    items = String[]
+    for (key, x, dims) in w.records
+        push!(items, isempty(dims) ? string(x) : "vec(collect($x))...")
+    end
+    println(io, "const _ticked = ModelingToolkit.SymbolicIndexingInterface.observed(sys, [", join(items, ", "), "])")
+    println(io, "function _record_ticks!(u, t, p = prob.p)")
+    println(io, "    v = _ticked(u, p, t)")
+    j = 0
+    for (key, x, dims) in w.records
+        if isempty(dims)
+            j += 1
+            println(io, "    pysd_record!(_ticks, $key, v[$j])")
+        else
+            sz = _size(dims)
+            n = prod(sz)
+            println(io, "    pysd_record!(_ticks, $key, reshape(v[$(j + 1):$(j + n)], $(join(sz, ", "))))")
+            j += n
+        end
+    end
+    println(io, "    return nothing")
+    print(io, "end")
+    String(take!(io))
+end
+
+# a fixed delay or a sample: read from the ticks' records (PySD.jl's PySDTicks), as PySD's MTK backend writes them
+function _mtk_history(io, w, k, o::Operator)
+    key = length(w.records) + 1
+    env, at, loops = _mtk_loops(w, o.dims, Pair{Symbol,Any}[])
+    el(a) = _mtk_ex(w, a, env)
+    out = isempty(o.dims) ? Symbol("_op$k") : Expr(:ref, Symbol("_op$k"), at...)
+    now = :(pysd_tick_time(_ticks, t))
+    if o.op isa FixedDelay
+        x = o.call.args[1]
+        init = get(o.call.kwargs, :init, x)
+        input = isempty(o.dims) ? Symbol("_op$(k)_in") : Expr(:ref, Symbol("_op$(k)_in"), at...)
+        println(io, "    ", _mtk_eq_line(input, el(x), loops))
+        rec = Expr(:call, :PySDRecord, :_ticks, key, o.op.n, at...)
+        println(io, "    ", _mtk_eq_line(out, Expr(:call, :pysd_fixed_delay, rec, el(init), now), loops))
+        push!(w.records, (key, Symbol("_op$(k)_in"), o.dims))
+    else                                                       # SampleIfTrue
+        c, x = o.call.args[1], o.call.args[2]
+        init = get(o.call.kwargs, :init, x)
+        rec = Expr(:call, :PySDRecord, :_ticks, key, 0, at...)
+        println(io, "    ", _mtk_eq_line(out, Expr(:call, :pysd_sampled, rec, el(c), el(x), el(init), now), loops))
+        push!(w.records, (key, Symbol("_op$k"), o.dims))
+    end
+end
+
 # an operator: its hidden stocks' rates and its value, from its own rates! and output on expressions
 function _mtk_operator(io, w, k, o::Operator)
+    o.op isa HistoryOperator && return _mtk_history(io, w, k, o)
     n = nstates(o.op)
     env, at, loops = _mtk_loops(w, o.dims, Pair{Symbol,Any}[])
     S = Symbol("_op$(k)_s")
