@@ -64,6 +64,7 @@ makedocs(;
             "Step by step, and coupling with other models" => "stepping.md",
             "A hybrid model: system dynamics and agents" => "hybrid_example.md",
             "Models as packages" => "packages.md",
+            "Writing a model as ModelingToolkit code" => "modelingtoolkit.md",
             "Performance" => "performance.md",
             "Exploring a model in the browser" => "explorer.md",
             "Spatial models" => "spatial.md",

@@ -4,6 +4,24 @@ What changes in each version, newest first.  Each version's
 [release](https://github.com/SDXorg/PySD.jl/releases) has the full notes
 and the tests run before it.
 
+## Unreleased
+
+### Added
+
+- `write_mtk(model, folder; name)` writes a model as ModelingToolkit code, in
+  the layout of Python PySD's ModelingToolkit backend: a `.jl` file that
+  builds the model as a `System` and runs on its own (`run_model()`). Arrays
+  element by element, smooths, delays, trends, fixed delays and
+  `sample_if_true`, lookups, the time switches on the model's ticks. The
+  written model gives the model's results. See
+  [Writing a model as ModelingToolkit code](https://sdxorg.github.io/PySD.jl/dev/modelingtoolkit/).
+
+### Fixed
+
+- A model with an operator that reads none of its arguments at the start (a
+  `smooth`) failed to build once BlockArrays was loaded (ModelingToolkit
+  loads it): its arguments were indexed with an empty `Vector{Union{}}`.
+
 ## 0.14.10 (2026-12-31)
 
 ### Fixed

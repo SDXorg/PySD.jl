@@ -583,7 +583,7 @@ function _init_code(vars, ops, statevec, n, L::Lowering)
         kind, x = nd
         refs = kind === :stock ? _refs(x.init.rhs) :
                kind === :aux ? reduce(vcat, (_refs(p.rhs) for p in (x.init === nothing ? x.parts : [x.init])); init = Symbol[]) :
-               kind === :opinit ? reduce(vcat, (_refs(a) for a in [ops[x].call.args[collect(_needed_init(ops[x]))];
+               kind === :opinit ? reduce(vcat, (_refs(a) for a in [ops[x].call.args[collect(Int, _needed_init(ops[x]))];
                                                                    collect(values(ops[x].call.kwargs))]); init = Symbol[]) :
                _needed_refs(ops[x])
         out = Any[]

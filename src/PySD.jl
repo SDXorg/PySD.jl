@@ -87,7 +87,7 @@ export PythonMath,
 # package uses (piecewise_linear, sum_over, …) are exported too, for code
 # outside the equations.  New stateful operators extend PySD.nstates,
 # PySD.initial_states, PySD.rates! and PySD.output.
-export @equations, EquationSet, Model, run_model, Results, StatefulOperator, results_table,
+export @equations, EquationSet, Model, run_model, Results, StatefulOperator, results_table, write_mtk,
        select_variables, select_times, dimarrays, excel, check_units, variables,
        series_file, @precompile_model, @u_str, NoUnits, PySDUnits,
        piecewise_linear, sum_over, prod_over, maximum_over, minimum_over
@@ -134,6 +134,7 @@ include("dsl/export.jl")
 include("dsl/variables.jl")
 include("dsl/units_check.jl")
 include("dsl/latex.jl")
+include("dsl/write_mtk.jl")
 include("geo.jl")
 include("geo_neighbours.jl")
 include("precompile.jl")
