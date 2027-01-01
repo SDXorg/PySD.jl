@@ -18,7 +18,7 @@ System dynamics models in Julia: Vensim models translated by
   ([Step by step, and coupling with other models](@ref);
   a complete example: [A hybrid model: system dynamics and agents](@ref)).
 - **Write** a model as ModelingToolkit code that runs on its own
-  ([Writing a model as ModelingToolkit code](@ref)).
+  ([Writing a model as ModelingToolkit code](modelingtoolkit.md)).
 - **Load** a large model in seconds by keeping it in a package
   ([Models as packages](@ref)).
 - **Draw** a model as a stock-and-flow diagram in
