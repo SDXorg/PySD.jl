@@ -17,14 +17,16 @@ System dynamics models in Julia: Vensim models translated by
   other models, such as agent-based models with Agents.jl
   ([Step by step, and coupling with other models](@ref);
   a complete example: [A hybrid model: system dynamics and agents](@ref)).
+- **Write** a model as ModelingToolkit code that runs on its own
+  ([Writing a model as ModelingToolkit code](modelingtoolkit.md)).
 - **Load** a large model in seconds by keeping it in a package
   ([Models as packages](@ref)).
 - **Draw** a model as a stock-and-flow diagram in
   [PySDStudio](https://github.com/rogersamso/PySDStudio.jl), a separate
   package and editor in the browser.  It saves the model as the equations of
   [Writing models](@ref), imports .mdl and XMILE models with their diagram,
-  runs them with PySD.jl, and opens read-only the models PySD translated to
-  Python or to ModelingToolkit.
+  runs them with PySD.jl, and opens the models PySD translated to Python
+  (read-only) or to ModelingToolkit (edited in their own code).
 
 ## Installation
 
@@ -33,7 +35,7 @@ PySD.jl isn't in Julia's General registry yet.  Install it from GitHub:
 ```julia
 using Pkg
 Pkg.add(url = "https://github.com/SDXorg/PySD.jl")               # main
-Pkg.add(url = "https://github.com/SDXorg/PySD.jl", rev = "v0.14.3") # a release
+Pkg.add(url = "https://github.com/SDXorg/PySD.jl", rev = "v0.14.11") # a release
 ```
 
 ## A first model

@@ -55,6 +55,7 @@ run_model(m; params = (; k = 0.2))      # again, with another rate: nothing comp
 - [Solvers and the model's ticks](https://sdxorg.github.io/PySD.jl/stable/solvers/): Euler as Vensim, or any SciML solver
 - [Sensitivity and derivatives](https://sdxorg.github.io/PySD.jl/stable/sensitivity/): sweeps on several threads, ForwardDiff, Measurements
 - [Models as packages](https://sdxorg.github.io/PySD.jl/stable/packages/): load a large model in seconds
+- [Writing a model as ModelingToolkit code](https://sdxorg.github.io/PySD.jl/stable/modelingtoolkit/): `write_mtk`, a file that runs on its own with ModelingToolkit
 - [Exploring a model in the browser](https://sdxorg.github.io/PySD.jl/stable/explorer/): plots, runs and sensitivity in a web page, on your computer or on a server for several people (`explorer/`)
 - [Vensim functions](https://sdxorg.github.io/PySD.jl/stable/functions/), and the [reference](https://sdxorg.github.io/PySD.jl/stable/api/)
 - [News](NEWS.md)
@@ -62,7 +63,8 @@ run_model(m; params = (; k = 0.2))      # again, with another rate: nothing comp
 To draw and edit models as stock-and-flow diagrams, see
 [PySDStudio](https://github.com/rogersamso/PySDStudio.jl), an editor in the
 browser that saves them as PySD.jl code and runs them with PySD.jl.  It also
-opens, read-only, models PySD translated to Python or to ModelingToolkit.
+opens models PySD translated to Python (read-only) or to ModelingToolkit
+(edited in their own code).
 
 ## Running the tests
 
@@ -73,6 +75,10 @@ julia --project -e 'using Pkg; Pkg.test()'
 The first run downloads the reference models of
 [SDXorg/test-models](https://github.com/SDXorg/test-models), at the commit
 `Artifacts.toml` pins.
+
+The written ModelingToolkit models are also run and compared with the models'
+own runs, in an environment with ModelingToolkit (the CI job
+"ModelingToolkit (write_mtk)").
 
 More in [Development](https://sdxorg.github.io/PySD.jl/stable/development/).
 
