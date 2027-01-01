@@ -35,8 +35,13 @@ PySD.jl isn't in Julia's General registry yet.  Install it from GitHub:
 ```julia
 using Pkg
 Pkg.add(url = "https://github.com/SDXorg/PySD.jl")               # main
-Pkg.add(url = "https://github.com/SDXorg/PySD.jl", rev = "v0.14.11") # a release
+Pkg.add(url = "https://github.com/SDXorg/PySD.jl", rev = "v0.14.12") # a release
+Pkg.add(["Unitful", "DimensionalData"])                            # what models load
 ```
+
+Models load Unitful (units, `u"…"`), and DimensionalData when they have
+arrays (named dimensions, `Dim`): installed with PySD.jl, they can't be
+loaded by name until they are in your environment too.
 
 ## A first model
 
