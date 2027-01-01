@@ -4,6 +4,15 @@ What changes in each version, newest first.  Each version's
 [release](https://github.com/SDXorg/PySD.jl/releases) has the full notes
 and the tests run before it.
 
+## Unreleased
+
+### Added
+
+- `write_mtk` writes the inverse of a matrix that changes with time
+  (`inverse ~ inv(ia)`): LinearAlgebra computes it at every step, as one
+  symbolic function for ModelingToolkit (`_inv`, defined in the file). The
+  matrix must be a variable of its own.
+
 ## 0.14.11 (2027-01-01)
 
 ### Added

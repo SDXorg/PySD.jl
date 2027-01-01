@@ -9,7 +9,7 @@ using DimensionalData: DimensionalData
 # the test models of test/dsl that write_mtk writes
 const WRITE_MTK_MODELS = ["teacup", "smooth", "switches", "stepwise", "subscript_2d_arrays",
                           "subscript_transposition", "scaled", "subscripted_delays", "subscripted_smooth",
-                          "subscripted_trend", "delay_fixed", "clock", "sample_if_true"]
+                          "subscripted_trend", "delay_fixed", "clock", "sample_if_true", "inverse"]
 
 function _wmtk_module()
     mod = Module()
@@ -68,11 +68,30 @@ end
     @test occursin("const _ticked = ModelingToolkit.SymbolicIndexingInterface.observed(sys, [", d)
     @test occursin("pysd_record!(_ticks, 1, ", d)
     @test occursin("pysd_sampled(PySDRecord(_ticks, ", written["sample_if_true"])
+    # the inverse of a matrix that changes with time: LinearAlgebra's, at every step
+    i = written["inverse"]
+    @test occursin("@register_array_symbolic _inv(A::AbstractMatrix) begin", i)
+    @test occursin("[inv_ia[_i0, _i1] ~ (_inv(ia))[_i0, _i1] for _i0 = 1:N_A1, _i1 = 1:N_A]...,", i)
+    @test !occursin("_inv", written["teacup"])
 
     # what isn't written yet: said so
     err(f) = (e = try f(); nothing catch e; e end; e isa ArgumentError ? e.msg : e)
     @test occursin("random draws", err(() -> write_mtk(_wmtk_model("random"), mktempdir())))
-    @test occursin("inverse of a matrix that changes with time", err(() -> write_mtk(_wmtk_model("arrays"), mktempdir())))
+    @test occursin("`previous`", err(() -> write_mtk(_wmtk_model("arrays"), mktempdir())))
+    unnamed = Core.eval(_wmtk_module(), quote
+        const a = Dim{:a}([:x, :y]); const a1 = Dim{:a1}([:x, :y])
+        Model(@equations(begin
+            @parameters m[a, a1] = [0.1 0.2; 0.0 0.1], [unit = NoUnits]
+            @variables begin
+                s(t)[a], [unit = NoUnits]
+                j(t)[a1, a], [unit = NoUnits]
+            end
+            ∂t(s) ~ sum_over(j, a1) .* 0.01u"s^-1"
+            s(t₀) ~ 1
+            j ~ inv(I - m .* s)
+        end); time = 0:1:2, time_unit = u"s")
+    end)
+    @test occursin("name the matrix", err(() -> write_mtk(unnamed, mktempdir())))
     @test_throws ArgumentError write_mtk(_wmtk_model("teacup"), mktempdir(); name = "not a name")
 end
 

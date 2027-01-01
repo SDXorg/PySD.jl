@@ -53,6 +53,19 @@ sol = run_model(p = [characteristic_time => 5.0])   # another value of a paramet
 - **Switches on the time** (`t ≥ 2015`, steps, pulses) see the model's ticks
   (`pysd_tick_time(_ticks, t)`), as the model's own run (see
   [Solvers and the model's ticks](solvers.md)).
+- **The inverse of a matrix that changes with time** is computed by
+  LinearAlgebra at every step: the file defines `_inv` and registers it as
+  one symbolic function (`@register_array_symbolic`), so ModelingToolkit
+  doesn't expand the inverse into formulas of the elements. The matrix must
+  be a variable of its own:
+
+  ```julia
+  ia ~ I - m .* s        # the matrix, at every step
+  inverse ~ inv(ia)      # written as _inv(ia)[i, j]
+  ```
+
+  `inverse ~ inv(I - m .* s)` isn't written: an error asks to name the
+  matrix.
 - **Lookups** are functions of their points, registered for ModelingToolkit.
 - **Units, descriptions and limits** are comments: `# units: U | description`
   above an equation, `#= limits: [a, b] =#` after it.
@@ -63,7 +76,7 @@ are checked so, to 10⁻¹².
 ## Not written yet
 
 An error says which, when the model has one of these: random draws, the
-inverse of a matrix that changes with time, `previous`, the `vector_` and
+inverse of an expression that isn't a variable, `previous`, the `vector_` and
 `allocate_` functions, data series and lookups with dimensions, time
 settings that are variables, and functions of the code around the equations
 (the file can't hold their code).
