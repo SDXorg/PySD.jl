@@ -21,7 +21,11 @@ PySD.jl isn't in Julia's General registry yet.  Install it from GitHub:
 ```julia
 using Pkg
 Pkg.add(url = "https://github.com/SDXorg/PySD.jl")
+Pkg.add(["Unitful", "DimensionalData"])     # units, and named dimensions for arrays
 ```
+
+Models load Unitful (`u"…"`), and DimensionalData when they have arrays
+(`Dim`): they must be in your environment too.
 
 ## A first model
 
