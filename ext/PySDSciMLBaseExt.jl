@@ -73,6 +73,10 @@ its tolerances; `adaptive = false` keeps steps of `dt`.
 `Euler()` with steps of Δt gives Vensim's values.  Fixed delays and
 `sample_if_true` move only at the model's ticks, every Δt, whatever the
 solver: it stops at each, and its own steps in between integrate the stocks.
+
+`progress = true` (a `solve` option) reports the solver's progress, named
+"PySD" as `run_model(model; progress = true)` unless `progress_name` is given
+(a function for `progress`: `run_model(model)` only).
 """
 function PySD.run_model(m::Model, alg::SciMLBase.AbstractODEAlgorithm; params::NamedTuple = (;),
                         inputs::NamedTuple = (;), check_units::Union{Bool,Symbol} = false, kwargs...)
@@ -81,6 +85,11 @@ function PySD.run_model(m::Model, alg::SciMLBase.AbstractODEAlgorithm; params::N
     saveat = collect(range(m.t0, m.tf; step = m.saveat))
     last(saveat) == m.tf || push!(saveat, m.tf)
     # (the model's functions are newer than this call: solve from the newest world)
+    if haskey(kwargs, :progress)
+        kwargs[:progress] isa Bool ||
+            throw(ArgumentError("progress: true or false with a solver (a function: run_model(model) only)"))
+        kwargs = (; progress_name = "PySD", kwargs...)
+    end
     sol = Base.invokelatest(SciMLBase.solve, prob, alg; dt = m.dt, saveat, kwargs...)
     SciMLBase.successful_retcode(sol) || error("the solver stopped at t = $(sol.t[end]): $(sol.retcode)")
     return PySD.Results(m, sol)
