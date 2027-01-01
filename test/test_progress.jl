@@ -66,3 +66,19 @@ fractions(recs) = [l.kwargs[:progress] for l in recs if l.kwargs[:progress] != "
     @test length(fractions(recs)) >= 10
     @test isempty(first(progress_records(() -> run_model(m, Euler()))))
 end
+
+@testset "DSL: progress of a run, as a function" begin
+    m = _dsl("teacup")
+    seen = Tuple{Float64,Float64}[]
+    r = run_model(m; progress = (f, t) -> push!(seen, (f, t)))
+    @test r[:teacup_temperature] == run_model(m)[:teacup_temperature]
+    @test length(seen) == 121 && last(seen) == (1.0, 30.0) && seen[2] == (0.25 / 30, 0.25)
+    @test issorted(first.(seen))
+    # no log records then; what it throws stops the run
+    recs, _ = progress_records(() -> run_model(m; progress = (f, t) -> nothing))
+    @test isempty(recs)
+    e = try run_model(m; progress = (f, t) -> t >= 10 && error("stop at $t")) catch e; e end
+    @test e isa ErrorException && e.msg == "stop at 10.0"
+    @test_throws ArgumentError run_model(m; progress = 1)
+    @test_throws ArgumentError run_model(m, Euler(); progress = (f, t) -> nothing)
+end

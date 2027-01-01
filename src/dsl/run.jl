@@ -64,37 +64,43 @@ _numtype(x) = Float64
 _simulate(init, rhs!, observe, p, m::Model, pr = nothing) =
     _simulate(init, rhs!, observe, p, m, m.changing, pr)
 
-# The progress of a run, as SciML's solvers report it (`solve(…; progress =
-# true)`): log records at level -1 with an `_id` and a `progress`, the fraction
-# of the time span done, then "done".  TerminalLoggers, VS Code and
-# ProgressLogging show them as a bar.
-struct RunProgress
+# The progress of a run.  `progress = true`: as SciML's solvers report it
+# (`solve(…; progress = true)`), log records at level -1 with an `_id` and a
+# `progress`, the fraction of the time span done, then "done"; TerminalLoggers,
+# VS Code and ProgressLogging show them as a bar.  `progress = f`: f(fraction,
+# t) called instead, the last time with 1.0; what it throws stops the run (a
+# logger can't stop it: Julia catches what a logger throws).
+struct RunProgress{F}
     name::String
     id::Symbol
     every::Int      # steps between records
+    f::F            # nothing: log records
 end
-RunProgress(name::AbstractString, nsteps::Integer) =
-    RunProgress(String(name), gensym(:pysd_run), max(1, nsteps ÷ 100))
+RunProgress(name::AbstractString, nsteps::Integer, f = nothing) =
+    RunProgress(String(name), gensym(:pysd_run), max(1, nsteps ÷ 100), f)
 
 _fraction(t, t0, tf) = tf > t0 ? clamp((t - t0) / (tf - t0), 0.0, 1.0) : 0.0
 
 _progress(::Nothing, n, t, t0, tf) = nothing
 function _progress(pr::RunProgress, n, t, t0, tf)
     n % pr.every == 0 || return nothing
-    Base.@logmsg Base.CoreLogging.LogLevel(-1) pr.name _id = pr.id message = "t = $(t)" progress = _fraction(t, t0, tf)
+    _report(pr, pr.f, _fraction(t, t0, tf), t)
     return nothing
 end
 _progress_done(::Nothing, t) = nothing
-function _progress_done(pr::RunProgress, t)
-    Base.@logmsg Base.CoreLogging.LogLevel(-1) pr.name _id = pr.id message = "t = $(t)" progress = "done"
-    return nothing
-end
+_progress_done(pr::RunProgress, t) = (_report(pr, pr.f, "done", t); nothing)
+
+_report(pr, ::Nothing, fraction, t) =
+    Base.@logmsg Base.CoreLogging.LogLevel(-1) pr.name _id = pr.id message = "t = $(t)" progress = fraction
+_report(pr, f, fraction, t) = f(fraction == "done" ? 1.0 : fraction, t)
 
 # (t_final or Δt may be known only during the run: then a record every step)
-function _runprogress(m::Model, progress::Bool, name)
-    progress || return nothing
+function _runprogress(m::Model, progress, name)
+    progress === false && return nothing
+    progress === true || applicable(progress, 0.5, 0.0) ||
+        throw(ArgumentError("progress: true, false or a function of (fraction, t)"))
     nsteps = (m.tf - m.t0) / m.dt
-    return RunProgress(name, isfinite(nsteps) ? round(Int, nsteps) : 0)
+    return RunProgress(name, isfinite(nsteps) ? round(Int, nsteps) : 0, progress === true ? nothing : progress)
 end
 
 # Euler steps, as Vensim; fixed delays and samples move by whole steps
@@ -180,10 +186,12 @@ units first ([`check_units`](@ref)) and stops if they don't add up;
 
 `progress = true` reports the run's progress as SciML's solvers do (see
 [Progress of a run](@ref)): about every 1% of the steps, a log record named
-`progress_name` with the fraction of the time span done.
+`progress_name` with the fraction of the time span done.  `progress = f`
+calls `f(fraction, t)` instead, the last time with 1.0; an error it throws
+stops the run.
 """
 function run_model(m::Model; params::NamedTuple = (;), inputs::NamedTuple = (;),
-                   check_units::Union{Bool,Symbol} = false, progress::Bool = false,
+                   check_units::Union{Bool,Symbol} = false, progress = false,
                    progress_name::AbstractString = "PySD")
     _check_units_first(m, check_units)
     p = _runparams(m; params, inputs)

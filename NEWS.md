@@ -10,8 +10,10 @@ and the tests run before it.
 
 - `run_model(model; progress = true)` reports the run's progress as SciML's
   solvers do: log records with the fraction of the time span done, which
-  VS Code, TerminalLoggers and ProgressLogging show as a bar. With a SciML
-  solver, `progress = true` goes to `solve`, named "PySD" too. See
+  VS Code, TerminalLoggers and ProgressLogging show as a bar. `progress =
+  (fraction, t) -> …` calls a function instead, which can stop the run by
+  throwing. With a SciML solver, `progress = true` goes to `solve`, named
+  "PySD" too. See
   [Progress of a run](https://sdxorg.github.io/PySD.jl/dev/running/#Progress-of-a-run).
 
 ## 0.14.12 (2027-01-01)

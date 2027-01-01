@@ -69,6 +69,16 @@ is a number from 0 to 1 or `"done"`, and `message` gives the time reached
 (`"t = 2036.5"`). `progress_name` names the
 runs (`"PySD"` unless given).
 
+A function instead, `progress = (fraction, t) -> …`, is called at those
+steps (the last time with 1.0), for a program's own progress bar or to stop
+a run: an error it throws stops `run_model` (a logger can't: Julia catches
+what a logger throws).
+
+```julia
+stop = Ref(false)
+r = run_model(m; progress = (fraction, t) -> stop[] && error("stopped at t = $t"))
+```
+
 The first run of a model in a session is mostly Julia compiling its
 equations (see [Performance](@ref)): the records start once the steps do.
 
