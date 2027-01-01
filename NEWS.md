@@ -4,7 +4,7 @@ What changes in each version, newest first.  Each version's
 [release](https://github.com/SDXorg/PySD.jl/releases) has the full notes
 and the tests run before it.
 
-## Unreleased
+## 0.14.12 (2027-01-01)
 
 ### Added
 
