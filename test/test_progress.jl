@@ -1,5 +1,5 @@
 # run_model(…; progress = true): the log records SciML's solvers write
-using Logging: LogLevel, with_logger
+using Base.CoreLogging: LogLevel, with_logger
 using Test: TestLogger
 using OrdinaryDiffEqLowOrderRK: Euler
 
