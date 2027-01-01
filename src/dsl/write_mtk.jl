@@ -58,17 +58,20 @@ PySD in the environment. Returns the file's path.
 The equations are the model's, but for what ModelingToolkit needs: arrays
 element by element (comprehensions over their dimensions, `N_<DIM>` sizes),
 the stateful operators (`smooth`, `delay`, `trend`, `x(t₀)`) as hidden
-stocks, `if` as `ifelse`, the time switches seeing the model's ticks
-(`pysd_tick_time`). Parameters keep their values (`@parameters`, so a run can
+stocks, fixed delays and `sample_if_true` read from the ticks' records, `if`
+as `ifelse`, the time switches seeing the model's ticks (`pysd_tick_time`).
+The inverse of a matrix that changes with time is computed at every step by
+LinearAlgebra (`_inv`, registered as one symbolic function): the matrix must
+be a variable of its own (`ia ~ I - m; inverse ~ inv(ia)`). Parameters keep their values (`@parameters`, so a run can
 change them); constants are equations of them, or their values when they
-can't be written so (an inverse of a matrix); the stocks' initial values are
+can't be written so; the stocks' initial values are
 the model's own start. Units, descriptions and limits are written as the
 comments that backend writes.
 
-Not written yet (an error says which): fixed delays, `sample_if_true`,
-random draws, `previous`, the `vector_` and `allocate_` functions, the
-inverse of a matrix that changes with time, time settings that are
-variables, functions of the code around the equations.
+Not written yet (an error says which): random draws, `previous`, the
+`vector_` and `allocate_` functions, the inverse of an expression that isn't
+a variable, time settings that are variables, functions of the code around
+the equations.
 
 ```julia
 m = Model(teacup; time = 0:0.125:30, time_unit = u"minute")
@@ -110,6 +113,7 @@ mutable struct _MtkW
     maps::Vector{String}               # positions of one dimension's labels in another's (`const _pos<k> = […]`)
     fresh::Int                         # inner indices (`_k<n>`): sums, products
     records::Vector{Tuple{Int,Symbol,Any}}   # what the ticks record: (key, the code's name, its dimensions)
+    inv::Bool                          # an inverse of a matrix is written (`_inv`, defined in the file)
 end
 
 # an element of the equation being written: each dimension's index (a name of the loop, or a number) and labels
@@ -184,8 +188,14 @@ function _mtk_ex(w, ex::Expr, env::_MtkEnv = _MtkEnv(), ticked = false)
             end
             return el(args[1], ticked, inner)
         end
-        if f === LinearAlgebra.inv
-            _mtk_unsupported("the inverse of a matrix that changes with time")
+        if f === LinearAlgebra.inv                             # the element of the inverse of a matrix variable
+            x = only(args)
+            v = x isa VarRef ? w.m.byname[x.name] : nothing
+            (v !== nothing && length(_dimvec(v.dims)) == 2) ||
+                _mtk_unsupported("the inverse of an expression that isn't a variable (name the matrix: `ia ~ I - m; inverse ~ inv(ia)`)")
+            w.inv = true
+            # inv of a matrix of dimensions (a, b) has dimensions (b, a)
+            return Expr(:ref, :(_inv($(_mtk_name(v.name)))), (_mtk_ix(w, env, d) for d in reverse(_dimvec(v.dims)))...)
         end
         if f in (:+, :-) && length(args) == 2 && (_isI(args[1]) || _isI(args[2]))
             # I ± m: the identity at the element, 1 where its two indices are the same label
@@ -405,7 +415,7 @@ function _mtk_text(m::Model, p, u0, name)
     end
     L = Lowering(m.byname, m.env)
     append!(L.opdims, [o.dims for o in m.operators])
-    w = _MtkW(m, p, L, lookups, String[], 0, Tuple{Int,Symbol,Any}[])
+    w = _MtkW(m, p, L, lookups, String[], 0, Tuple{Int,Symbol,Any}[], false)
     for o in m.operators
         o.op isa RandomDraw && _mtk_unsupported("`$(o.call.kind)` (random draws)")
     end
@@ -449,6 +459,17 @@ function _mtk_text(m::Model, p, u0, name)
             println(io, "const ", _mtk_size(n), " = ", length(dims[n]))
         end
         foreach(l -> println(io, l), w.maps)
+        println(io)
+    end
+    if w.inv
+        println(io, "# The inverse of a matrix: LinearAlgebra's, one symbolic function for ModelingToolkit")
+        println(io, "import LinearAlgebra")
+        println(io, "_inv(A::AbstractMatrix) = LinearAlgebra.inv(A)")
+        println(io, "@register_array_symbolic _inv(A::AbstractMatrix) begin")
+        println(io, "    size = reverse(size(A))")
+        println(io, "    eltype = eltype(A)")
+        println(io, "    ndims = 2")
+        println(io, "end")
         println(io)
     end
     if !isempty(lookups)
