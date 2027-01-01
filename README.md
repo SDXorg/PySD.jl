@@ -1,4 +1,9 @@
-# PySD.jl
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/src/assets/logo-dark.svg">
+    <img alt="PySD.jl" src="docs/src/assets/logo.svg" height="110">
+  </picture>
+</h1>
 
 [![CI](https://github.com/SDXorg/PySD.jl/actions/workflows/CI.yml/badge.svg?branch=main)](https://github.com/SDXorg/PySD.jl/actions/workflows/CI.yml)
 [![Coverage](https://coveralls.io/repos/github/SDXorg/PySD.jl/badge.svg?branch=main)](https://coveralls.io/github/SDXorg/PySD.jl?branch=main)
