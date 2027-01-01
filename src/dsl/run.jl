@@ -61,10 +61,44 @@ _numtype(x::AbstractArray{<:Number}) = typeof(float(zero(eltype(x))))
 _numtype(x::Union{Tuple,NamedTuple}) = mapreduce(_numtype, promote_type, x; init = Float64)
 _numtype(x) = Float64
 
-_simulate(init, rhs!, observe, p, m::Model) = _simulate(init, rhs!, observe, p, m, m.changing)
+_simulate(init, rhs!, observe, p, m::Model, pr = nothing) =
+    _simulate(init, rhs!, observe, p, m, m.changing, pr)
+
+# The progress of a run, as SciML's solvers report it (`solve(…; progress =
+# true)`): log records at level -1 with an `_id` and a `progress`, the fraction
+# of the time span done, then "done".  TerminalLoggers, VS Code and
+# ProgressLogging show them as a bar.
+struct RunProgress
+    name::String
+    id::Symbol
+    every::Int      # steps between records
+end
+RunProgress(name::AbstractString, nsteps::Integer) =
+    RunProgress(String(name), gensym(:pysd_run), max(1, nsteps ÷ 100))
+
+_fraction(t, t0, tf) = tf > t0 ? clamp((t - t0) / (tf - t0), 0.0, 1.0) : 0.0
+
+_progress(::Nothing, n, t, t0, tf) = nothing
+function _progress(pr::RunProgress, n, t, t0, tf)
+    n % pr.every == 0 || return nothing
+    Base.@logmsg Base.CoreLogging.LogLevel(-1) pr.name _id = pr.id message = "t = $(t)" progress = _fraction(t, t0, tf)
+    return nothing
+end
+_progress_done(::Nothing, t) = nothing
+function _progress_done(pr::RunProgress, t)
+    Base.@logmsg Base.CoreLogging.LogLevel(-1) pr.name _id = pr.id message = "t = $(t)" progress = "done"
+    return nothing
+end
+
+# (t_final or Δt may be known only during the run: then a record every step)
+function _runprogress(m::Model, progress::Bool, name)
+    progress || return nothing
+    nsteps = (m.tf - m.t0) / m.dt
+    return RunProgress(name, isfinite(nsteps) ? round(Int, nsteps) : 0)
+end
 
 # Euler steps, as Vensim; fixed delays and samples move by whole steps
-function _simulate(init, rhs!, observe, p, m::Model, ::NamedTuple{()})
+function _simulate(init, rhs!, observe, p, m::Model, ::NamedTuple{()}, pr)
     u = init(p)
     du = similar(u)
     nsteps = round(Int, (m.tf - m.t0) / m.dt)
@@ -77,17 +111,19 @@ function _simulate(init, rhs!, observe, p, m::Model, ::NamedTuple{()})
             push!(saved, observe(u, p, t))
         end
         n == nsteps && break
+        _progress(pr, n, t, m.t0, m.tf)
         rhs!(du, u, p, t)
         @. u += m.dt * du
         _advance_all!(p)
     end
+    _progress_done(pr, m.t0 + nsteps * m.dt)
     return times, saved
 end
 
 # Time settings that change during the run, as Python PySD: at every step, Δt,
 # t_final and saveat as their variables are then; a step while t + Δt·10⁻⁵ <
 # t_final, a save where t - t₀ is a multiple of saveat (to Δt·10⁻⁵)
-function _simulate(init, rhs!, observe, p, m::Model, changing::NamedTuple)
+function _simulate(init, rhs!, observe, p, m::Model, changing::NamedTuple, pr)
     at = Dict(v.name => i for (i, v) in enumerate(_shown(m.vars)))
     stop, dt, every = (_reader(get(changing, k, getfield(m, f)), m, at)
                        for (k, f) in ((:stop, :tf), (:dt, :dt), (:saveat, :saveat)))
@@ -95,17 +131,22 @@ function _simulate(init, rhs!, observe, p, m::Model, changing::NamedTuple)
     du = similar(u)
     t = m.t0
     times, saved = Float64[], Vector{Any}[]
+    n = 0
     while true
         now = observe(u, p, t)
         h = _now(dt, now, p)
         prec = h * 1e-5
         _saves(t - m.t0, _now(every, now, p), prec) && (push!(times, t); push!(saved, now))
-        t + prec < _now(stop, now, p) || break
+        tf = _now(stop, now, p)
+        t + prec < tf || break
+        _progress(pr, n, t, m.t0, tf)
+        n += 1
         rhs!(du, u, p, t)
         @. u += h * du
         _advance_all!(p)
         t += h
     end
+    _progress_done(pr, t)
     return times, saved
 end
 
@@ -128,19 +169,26 @@ _now(x::ObservedValue, now, p) = Float64(now[x.index])
 _saves(elapsed, every, prec) = mod(elapsed, every) < prec || mod(-elapsed, every) < prec
 
 """
-    run_model(model; params = (;), inputs = (;), check_units = false)
+    run_model(model; params = (;), inputs = (;), check_units = false, progress = false,
+              progress_name = "PySD")
 
 Run `model` from t₀ to t_final with Euler steps of Δt, as Vensim, and save
 every `saveat` (each read at every step where it is a variable).  `params` changes parameters by name (`(; τ = 5)`), `inputs`
 input sheets (`(; scen_w = excel(…))`).  `check_units = true` checks the
 units first ([`check_units`](@ref)) and stops if they don't add up;
 `:warn` prints the issues and runs anyway.
+
+`progress = true` reports the run's progress as SciML's solvers do (see
+[Progress of a run](@ref)): about every 1% of the steps, a log record named
+`progress_name` with the fraction of the time span done.
 """
 function run_model(m::Model; params::NamedTuple = (;), inputs::NamedTuple = (;),
-                   check_units::Union{Bool,Symbol} = false)
+                   check_units::Union{Bool,Symbol} = false, progress::Bool = false,
+                   progress_name::AbstractString = "PySD")
     _check_units_first(m, check_units)
     p = _runparams(m; params, inputs)
-    times, saved = Base.invokelatest(_simulate, m.init.f, m.rhs!.f, m.observe.f, p, m)
+    pr = _runprogress(m, progress, progress_name)
+    times, saved = Base.invokelatest(_simulate, m.init.f, m.rhs!.f, m.observe.f, p, m, pr)
     return _results(m, p, times, saved)
 end
 

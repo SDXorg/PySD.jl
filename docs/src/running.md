@@ -43,6 +43,35 @@ such as the time of a fixed delay (the number of steps it keeps) or the
 order of a smooth.  Changing it needs the model built again, and `run_model`
 says so with an error rather than ignoring the new value.
 
+## Progress of a run
+
+`progress = true` reports how far a run has got, as SciML's solvers do: about
+every 1% of the steps, a log record (at level -1, below `@info`) with the
+fraction of the time span done, then "done" at the end.
+
+```julia
+r = run_model(m; progress = true)
+r = run_model(m, Tsit5(); progress = true)    # a SciML solver's own progress
+```
+
+Julia's default logger leaves these records out. VS Code's Julia extension
+shows them as a bar; in the terminal, `TerminalLoggers` does:
+
+```julia
+using Logging, TerminalLoggers
+global_logger(TerminalLogger())
+r = run_model(m; progress = true)
+```
+
+Any other program can read them with a logger of its own: the records of a
+run share an id (the `id` a logger's `handle_message` receives), `progress`
+is a number from 0 to 1 or `"done"`, and `message` gives the time reached
+(`"t = 2036.5"`). `progress_name` names the
+runs (`"PySD"` unless given).
+
+The first run of a model in a session is mostly Julia compiling its
+equations (see [Performance](@ref)): the records start once the steps do.
+
 ## Checking units
 
 ```julia
